@@ -175,9 +175,25 @@
 
         <!-- TAB: ORDERS -->
         <div id="adminTabOrders" class="space-y-3">
-          <div class="flex items-center justify-between">
+          <div class="flex items-center justify-between gap-2">
             <h3 class="font-bold text-stone-800">รายการออเดอร์ลูกค้า</h3>
-            <span id="orderPendingCount" class="text-xs font-semibold bg-orange-100 text-orange-700 px-2.5 py-1 rounded-full">0 รอดำเนินการ</span>
+            <div class="flex items-center gap-1.5">
+              <button id="soundToggleBtn" onclick="toggleAlertSound()" class="tap-scale text-[11px] font-semibold bg-emerald-100 text-emerald-700 px-2.5 py-1 rounded-full flex items-center gap-1">
+                <span>🔔</span><span id="soundToggleLabel">เสียงเปิด</span>
+              </button>
+              <span id="orderPendingCount" class="text-xs font-semibold bg-orange-100 text-orange-700 px-2.5 py-1 rounded-full">0 รอดำเนินการ</span>
+            </div>
+          </div>
+          <!-- New Order Alert Banner -->
+          <div id="newOrderBanner" class="hidden bg-orange-600 text-white rounded-2xl px-4 py-3 shadow-lg shadow-orange-200 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="text-lg">🔔</span>
+              <div class="min-w-0">
+                <p class="text-xs font-bold leading-tight">มีออเดอร์ใหม่เข้ามา!</p>
+                <p id="newOrderBannerText" class="text-[11px] text-orange-100 truncate">-</p>
+              </div>
+            </div>
+            <button onclick="dismissNewOrderBanner()" class="text-xs font-semibold bg-white/20 px-2.5 py-1 rounded-lg shrink-0">ปิด</button>
           </div>
           <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1">
             <button onclick="filterOrders('all')" data-filter="all" class="order-filter-btn px-3 py-1 rounded-full text-xs font-medium bg-stone-800 text-white whitespace-nowrap">ทั้งหมด</button>
@@ -491,6 +507,81 @@
     let currentOrderFilter = 'all';
     let currentReportRange = 'day';
     let salesChartInstance = null;
+    let isFirstOrderLoad = true;
+    let knownOrderIds = new Set();
+    let alertSoundEnabled = localStorage.getItem('todtim_sound_enabled') !== 'false';
+    let sharedAudioCtx = null;
+
+    function unlockAudioContext() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        if (!sharedAudioCtx) sharedAudioCtx = new AudioCtx();
+        if (sharedAudioCtx.state === 'suspended') sharedAudioCtx.resume();
+      } catch (e) {}
+    }
+
+    function playOrderAlertSound() {
+      if (!alertSoundEnabled) return;
+      try {
+        unlockAudioContext();
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const ctx = sharedAudioCtx || new AudioCtx();
+        const now = ctx.currentTime;
+        [880, 1174.66].forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + i * 0.16);
+          gain.gain.setValueAtTime(0.32, now + i * 0.16);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.16 + 0.45);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + i * 0.16);
+          osc.stop(now + i * 0.16 + 0.45);
+        });
+        if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+      } catch (e) {}
+    }
+
+    function toggleAlertSound() {
+      alertSoundEnabled = !alertSoundEnabled;
+      try { localStorage.setItem('todtim_sound_enabled', alertSoundEnabled ? 'true' : 'false'); } catch (e) {}
+      updateSoundToggleUI();
+      if (alertSoundEnabled) {
+        unlockAudioContext();
+        playOrderAlertSound();
+        showToast('เปิดเสียงแจ้งเตือนออเดอร์แล้ว');
+      } else {
+        showToast('ปิดเสียงแจ้งเตือนแล้ว');
+      }
+    }
+
+    function updateSoundToggleUI() {
+      const btn = document.getElementById('soundToggleBtn');
+      const label = document.getElementById('soundToggleLabel');
+      if (!btn || !label) return;
+      if (alertSoundEnabled) {
+        btn.className = 'tap-scale text-[11px] font-semibold bg-emerald-100 text-emerald-700 px-2.5 py-1 rounded-full flex items-center gap-1';
+        btn.innerHTML = '<span>🔔</span><span id="soundToggleLabel">เสียงเปิด</span>';
+      } else {
+        btn.className = 'tap-scale text-[11px] font-semibold bg-stone-200 text-stone-600 px-2.5 py-1 rounded-full flex items-center gap-1';
+        btn.innerHTML = '<span>🔕</span><span id="soundToggleLabel">เสียงปิด</span>';
+      }
+    }
+
+    function showNewOrderBanner(order) {
+      const banner = document.getElementById('newOrderBanner');
+      const text = document.getElementById('newOrderBannerText');
+      if (!banner || !text) return;
+      text.textContent = `คิว #${order.queueNo || '-'} · ${order.customerName} (${order.building}${order.room ? ' ' + order.room : ''}) ${fmt(order.totalAmount)}`;
+      banner.classList.remove('hidden');
+    }
+
+    function dismissNewOrderBanner() {
+      const banner = document.getElementById('newOrderBanner');
+      if (banner) banner.classList.add('hidden');
+    }
 
     function loadLocalState() {
       try {
@@ -566,14 +657,27 @@
         }
       }, (err) => console.warn('Menu sync error:', err.message));
 
-      // 3. Sync Orders (Real-time)
+      // 3. Sync Orders (Real-time + New Order Alert)
       db.collection('orders').orderBy('createdAt', 'desc').onSnapshot((snapshot) => {
         const syncedOrders = [];
+        let latestNewOrder = null;
         snapshot.forEach((doc) => {
-          syncedOrders.push({ docId: doc.id, ...doc.data() });
+          const data = doc.data();
+          const orderObj = { docId: doc.id, ...data };
+          syncedOrders.push(orderObj);
+          if (!isFirstOrderLoad && !knownOrderIds.has(doc.id) && data.status === 'pending') {
+            if (!latestNewOrder) latestNewOrder = orderObj;
+          }
+          knownOrderIds.add(doc.id);
         });
         state.orders = syncedOrders;
         saveLocalState();
+        if (latestNewOrder && adminUnlocked) {
+          playOrderAlertSound();
+          showNewOrderBanner(latestNewOrder);
+          showToast(`🔔 ออเดอร์ใหม่! คิว #${latestNewOrder.queueNo || '-'}`);
+        }
+        isFirstOrderLoad = false;
         if (adminUnlocked) {
           renderAdminOrders();
           renderReports();
@@ -916,6 +1020,8 @@
       const err = document.getElementById('adminPinError');
       if (input === String(state.settings.pin || '1234')) {
         adminUnlocked = true;
+        unlockAudioContext();
+        updateSoundToggleUI();
         err.classList.add('hidden');
         document.getElementById('adminPinGate').classList.add('hidden');
         document.getElementById('adminContent').classList.remove('hidden');
