@@ -10,6 +10,7 @@
   <!-- Firebase Compat SDK -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
@@ -130,7 +131,7 @@
         <!-- CLEAN ICE CREAM BOWLS PHOTO -->
         <div class="px-4 pb-4">
           <div class="rounded-2xl overflow-hidden border border-orange-100 bg-pink-50/60">
-            <img id="menuPosterImg" src="" alt="ทอดติมคอนโด" class="w-full h-52 object-cover" />
+            <img id="menuPosterImg" src="" alt="ทอดติมคอนโด" onclick="openPosterModal()" class="w-full max-h-72 object-contain bg-pink-50/60 cursor-zoom-in" />
           </div>
         </div>
       </div>
@@ -256,26 +257,98 @@
         <div id="adminTabStock" class="hidden space-y-4">
           <!-- Ice Cream Block Stock Card -->
           <div class="bg-white rounded-2xl p-4 border border-orange-100 shadow-sm space-y-3">
-            <div class="flex items-center justify-between">
-              <div>
-                <h3 class="font-bold text-sm text-stone-800">🧊 สต๊อกก้อนไอศกรีมทอด</h3>
-                <p class="text-[11px] text-stone-500">ตัดอัตโนมัติ 1 ก้อน/ถ้วย · คืนอัตโนมัติเมื่อยกเลิกบิล</p>
+            <div class="space-y-2">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <h3 class="font-bold text-sm text-stone-800">🧊 สต๊อกก้อนไอศกรีมทอด</h3>
+                  <p class="text-[11px] text-stone-500">ตัดอัตโนมัติ 1 ก้อน/ถ้วย · คืนอัตโนมัติเมื่อยกเลิกบิล</p>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <span id="stockAlertBadge" class="hidden text-[10px] font-bold bg-rose-100 text-rose-700 px-2.5 py-1 rounded-full">ใกล้หมด!</span>
+                  <button type="button" onclick="recalcStockFromLedger()" class="text-[10px] font-semibold bg-sky-50 border border-sky-200 text-sky-700 px-2.5 py-1 rounded-full">คำนวณใหม่จากบิล</button>
+                </div>
               </div>
-              <span id="stockAlertBadge" class="hidden text-[10px] font-bold bg-rose-100 text-rose-700 px-2.5 py-1 rounded-full">ใกล้หมด!</span>
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <div class="flex bg-stone-100 border border-stone-200 rounded-xl p-0.5 text-[10px] font-semibold">
+                  <button type="button" onclick="setStockSummaryRange('day')" data-stock-range="day" class="stock-range-btn px-2 py-0.5 rounded-lg text-stone-600">รายวัน</button>
+                  <button type="button" onclick="setStockSummaryRange('month')" data-stock-range="month" class="stock-range-btn px-2 py-0.5 rounded-lg text-stone-600">รายเดือน</button>
+                  <button type="button" onclick="setStockSummaryRange('all')" data-stock-range="all" class="stock-range-btn px-2 py-0.5 rounded-lg bg-orange-500 text-white">ทั้งหมด</button>
+                </div>
+                <div id="stockDatePickerWrap" class="flex items-center gap-1.5">
+                  <input id="stockDayInput" type="date" onchange="onStockDatePickerChange()" class="text-[11px] bg-stone-50 border border-stone-200 rounded-lg px-2 py-1 text-stone-700" />
+                  <input id="stockMonthInput" type="month" onchange="onStockDatePickerChange()" class="hidden text-[11px] bg-stone-50 border border-stone-200 rounded-lg px-2 py-1 text-stone-700" />
+                </div>
+              </div>
             </div>
 
-            <div class="bg-orange-50/70 rounded-2xl p-4 flex items-center justify-between border border-orange-100">
-              <div>
+            <div class="grid grid-cols-3 gap-2">
+              <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-2.5 text-center">
+                <p class="text-[10px] text-emerald-700 font-medium">รับเข้ารวม</p>
+                <p id="stockSummaryReceived" class="text-lg font-bold text-emerald-800 leading-tight">0</p>
+                <p class="text-[9px] text-emerald-600">ก้อน</p>
+              </div>
+              <div class="bg-amber-50 border border-amber-200 rounded-2xl p-2.5 text-center">
+                <p class="text-[10px] text-amber-700 font-medium">ขายรวม</p>
+                <p id="stockSummarySold" class="text-lg font-bold text-amber-800 leading-tight">0</p>
+                <p class="text-[9px] text-amber-600">ก้อน (ไม่รวมยกเลิก)</p>
+              </div>
+              <div class="bg-rose-50 border border-rose-200 rounded-2xl p-2.5 text-center">
+                <p class="text-[10px] text-rose-700 font-medium">ตัดสต๊อกรวม</p>
+                <p id="stockSummaryWastage" class="text-lg font-bold text-rose-800 leading-tight">0</p>
+                <p class="text-[9px] text-rose-600">ก้อน (ทดสอบ/เสีย)</p>
+              </div>
+            </div>
+
+            <div class="bg-orange-50/70 rounded-2xl p-4 flex items-center justify-center border border-orange-100">
+              <div class="text-center">
                 <p class="text-xs text-stone-500">คงเหลือปัจจุบัน</p>
                 <p class="text-3xl font-bold text-orange-600 leading-tight"><span id="stockIceCreamQty">0</span> <span class="text-sm font-medium text-stone-600">ก้อน</span></p>
               </div>
-              <div class="flex flex-col gap-1.5">
-                <div class="flex gap-1.5">
-                  <button onclick="adjustIceCreamStock(10)" class="tap-scale bg-emerald-500 text-white text-xs font-semibold px-3 py-1.5 rounded-xl">+10</button>
-                  <button onclick="adjustIceCreamStock(20)" class="tap-scale bg-emerald-600 text-white text-xs font-semibold px-3 py-1.5 rounded-xl">+20</button>
-                </div>
-                <button onclick="promptCustomStock('add')" class="tap-scale bg-white border border-stone-200 text-stone-700 text-[11px] font-semibold px-3 py-1.5 rounded-xl">เติม/ตั้งยอดเอง</button>
+            </div>
+
+            <div class="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-3 space-y-2">
+              <div class="flex items-center justify-between">
+                <p class="text-xs font-bold text-emerald-900">📥 รับเข้าสต๊อก (ก้อนไอศกรีม)</p>
+                <span class="text-[10px] text-emerald-700">บันทึกแยกจากค่าใช้จ่าย</span>
               </div>
+              <div class="grid grid-cols-3 gap-2">
+                <input id="stockReceiveQty" type="number" inputmode="numeric" min="1" placeholder="จำนวนก้อน" class="text-sm font-bold text-center bg-white border border-emerald-300 rounded-xl px-2 py-2 focus:outline-none focus:border-emerald-500" />
+                <input id="stockReceiveNote" type="text" placeholder="หมายเหตุ (เช่น ล็อต/แหล่งซื้อ)" class="col-span-2 text-xs bg-white border border-emerald-300 rounded-xl px-3 py-2 focus:outline-none focus:border-emerald-500" />
+              </div>
+              <button onclick="receiveStockBatch()" class="tap-scale w-full bg-emerald-600 text-white text-xs font-semibold py-2.5 rounded-xl shadow">+ ยืนยันรับเข้าสต๊อก</button>
+              <div id="stockReceiveList" class="space-y-1.5 max-h-36 overflow-y-auto pt-1"></div>
+            </div>
+
+            <div class="pt-1 space-y-2">
+              <div class="flex items-center justify-between">
+                <p class="text-xs font-semibold text-stone-700">ตัดสต๊อก (ทดสอบ / ของเสีย)</p>
+                <div class="flex items-center gap-2">
+                  <span class="text-[10px] text-stone-400">บันทึกประวัติแยกจากยอดขาย</span>
+                  <button onclick="clearAllStockAdjustments()" class="text-[10px] font-medium text-rose-600 underline">ล้างประวัติทั้งหมด</button>
+                </div>
+              </div>
+              <div class="grid grid-cols-3 gap-1.5">
+                <button onclick="deductStockWastage(1, 'ทดสอบ/ชิม')" class="tap-scale bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold py-2 rounded-xl">-1 ทดสอบ</button>
+                <button onclick="deductStockWastage(1, 'ของเสีย/ตกหล่น')" class="tap-scale bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold py-2 rounded-xl">-1 ของเสีย</button>
+                <button onclick="promptWastageStock()" class="tap-scale bg-stone-800 text-white text-xs font-semibold py-2 rounded-xl">ระบุเอง</button>
+              </div>
+              <div id="stockWastageList" class="space-y-1.5 max-h-40 overflow-y-auto pt-1">
+                <!-- Rendered by JS -->
+              </div>
+            </div>
+          </div>
+
+          <!-- Stock Sales Ledger -->
+          <div class="bg-white rounded-2xl p-4 border border-orange-100 shadow-sm space-y-2.5">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="font-bold text-sm text-stone-800">🧾 ประวัติการขาย (ตัดสต๊อกตามบิล)</h3>
+                <p class="text-[11px] text-stone-500">แสดงบิลที่ตัดสต๊อกจริง (ไม่รวมบิลยกเลิก)</p>
+              </div>
+              <span id="stockSalesCountBadge" class="text-[10px] font-bold bg-amber-100 text-amber-800 px-2.5 py-0.5 rounded-full">0 ก้อน</span>
+            </div>
+            <div id="stockSalesList" class="space-y-1.5 max-h-48 overflow-y-auto">
+              <!-- Rendered by JS -->
             </div>
           </div>
 
@@ -304,8 +377,9 @@
                 <input id="expTitle" type="text" placeholder="เช่น ซื้อก้อนไอศกรีม 30 ก้อน, ซอสช็อก 1 ขวด" class="w-full text-sm bg-stone-50 border border-stone-200 rounded-xl px-3 py-2" />
               </div>
               <div>
-                <label class="text-[11px] text-stone-500">หมวดหมู่</label>
-                <select id="expCategory" onchange="toggleExpStockField()" class="w-full text-sm bg-stone-50 border border-stone-200 rounded-xl px-3 py-2">
+                <label class="text-[11px] text-stone-500">หมวดหมู่ *</label>
+                <select id="expCategory" required onchange="toggleExpStockField()" class="w-full text-sm bg-stone-50 border border-stone-200 rounded-xl px-3 py-2">
+                  <option value="" selected disabled>-- เลือกหมวดหมู่ --</option>
                   <option value="ก้อนไอศกรีม">ก้อนไอศกรีม</option>
                   <option value="ท็อปปิ้ง/ซอส">ท็อปปิ้ง/ซอส</option>
                   <option value="แพ็กเกจจิ้ง">ถ้วย/ช้อน/ถุง</option>
@@ -317,13 +391,7 @@
                 <label class="text-[11px] text-stone-500">จำนวนเงิน (บาท) *</label>
                 <input id="expAmount" type="number" inputmode="decimal" placeholder="0" class="w-full text-sm bg-stone-50 border border-stone-200 rounded-xl px-3 py-2" />
               </div>
-              <div id="expStockQtyWrap" class="col-span-2 bg-emerald-50 border border-emerald-200 rounded-xl p-2.5 flex items-center justify-between gap-3">
-                <div class="min-w-0">
-                  <label class="block text-xs font-semibold text-emerald-800">🧊 เพิ่มเข้าสต๊อกอัตโนมัติ (ก้อน) *</label>
-                  <p class="text-[10px] text-emerald-700/80">ระบุจำนวนก้อนที่ซื้อ ระบบจะบวกเข้าสต๊อกให้ทันที</p>
-                </div>
-                <input id="expStockQty" type="number" inputmode="numeric" min="0" placeholder="เช่น 30" class="w-24 text-sm font-bold text-center bg-white border border-emerald-300 rounded-xl px-2 py-2 focus:outline-none focus:border-emerald-500 shrink-0" />
-              </div>
+
               <div class="col-span-2">
                 <label class="text-[11px] text-stone-500">หมายเหตุ (เช่น ซื้อจากแม็คโคร / กี่ขวด)</label>
                 <input id="expNote" type="text" placeholder="ไม่ระบุก็ได้ค่ะ" class="w-full text-sm bg-stone-50 border border-stone-200 rounded-xl px-3 py-2" />
@@ -463,6 +531,25 @@
             <button onclick="saveShopSettings()" class="tap-scale w-full bg-orange-500 text-white text-sm font-semibold py-2.5 rounded-xl shadow">บันทึกการตั้งค่า</button>
           </div>
 
+          
+          <div class="bg-white rounded-2xl p-4 border border-orange-100 shadow-sm space-y-2.5">
+            <h3 class="font-bold text-sm text-stone-800">📲 แจ้งเตือนตอนล็อกจอ (Service Worker / FCM)</h3>
+            <p class="text-[11px] text-stone-500 leading-relaxed">
+              ลงทะเบียน Service Worker และขอ FCM Token สำหรับส่ง Push ตอนล็อกจอ (ต้องมี Cloud Function / Backend ยิง FCM เมื่อมีออเดอร์ใหม่เข้า)
+            </p>
+            <div>
+              <label class="text-[11px] text-stone-500">Web Push VAPID Key (จาก Firebase Console → Cloud Messaging)</label>
+              <input id="setFcmVapidKey" type="text" placeholder="วาง VAPID Key (ถ้ามี)" class="w-full text-xs bg-stone-50 border border-stone-200 rounded-xl px-3 py-2" />
+            </div>
+            <div class="flex gap-2">
+              <button onclick="registerServiceWorkerAndFcmToken()" class="tap-scale flex-1 bg-orange-500 text-white text-xs font-semibold py-2.5 rounded-xl shadow">เปิดใช้งาน Push & ดึง Token</button>
+              <button onclick="testSirenAlarm()" class="tap-scale bg-rose-600 text-white text-xs font-semibold px-3.5 py-2.5 rounded-xl shadow">ทดสอบเสียงกรี๊ด</button>
+            </div>
+            <div id="fcmTokenBox" class="text-[10px] font-mono bg-stone-50 border border-stone-200 rounded-xl p-2.5 text-stone-600 break-all">
+              FCM Token: ยังไม่ได้ลงทะเบียน
+            </div>
+          </div>
+
           <div class="bg-white rounded-2xl p-4 border border-orange-100 shadow-sm space-y-2.5">
             <h3 class="font-bold text-sm text-stone-800">📦 ส่งออกข้อมูล</h3>
             <button onclick="exportOrdersCSV()" class="tap-scale w-full bg-stone-800 text-white text-xs font-semibold py-2.5 rounded-xl">ดาวน์โหลดรายงานออเดอร์ (CSV)</button>
@@ -534,40 +621,40 @@
   </div>
 
   <!-- ==================== QR PAYMENT & RECEIPT MODAL ==================== -->
-  <div id="qrModal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
-    <div class="bg-white w-full max-w-sm rounded-3xl overflow-hidden shadow-2xl">
-      <div class="bg-[#113566] text-white px-5 py-3.5 text-center">
-        <p class="text-[11px] opacity-80 tracking-wider">PROMPTPAY QR PAYMENT</p>
-        <h3 id="qrShopTitle" class="font-bold text-base">ทอดติม</h3>
+  <div id="qrModal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-2.5">
+    <div class="bg-white w-full max-w-sm max-h-[92dvh] rounded-3xl overflow-hidden shadow-2xl flex flex-col">
+      <div class="bg-[#113566] text-white px-4 py-2 text-center shrink-0">
+        <p class="text-[10px] opacity-80 tracking-wider leading-none">PROMPTPAY QR PAYMENT</p>
+        <h3 id="qrShopTitle" class="font-bold text-sm leading-tight mt-0.5">ทอดติม</h3>
       </div>
 
-      <div class="p-5 text-center space-y-3">
-        <div class="inline-block bg-orange-50 text-orange-700 text-xs font-bold px-3 py-1 rounded-full">
+      <div class="p-3 text-center space-y-2 overflow-y-auto flex-1 min-h-0">
+        <div class="inline-block bg-orange-50 text-orange-700 text-[11px] font-bold px-2.5 py-0.5 rounded-full">
           คิว #<span id="qrOrderId">000</span>
         </div>
 
-        <div class="bg-white border-2 border-stone-100 rounded-2xl p-3 inline-flex items-center justify-center mx-auto shadow-sm">
-          <div id="qrCodeContainer" class="w-48 h-48 flex items-center justify-center"></div>
+        <div class="bg-white border border-stone-200 rounded-2xl p-1.5 inline-flex items-center justify-center mx-auto shadow-sm">
+          <div id="qrCodeContainer" class="w-36 h-36 flex items-center justify-center"></div>
         </div>
 
-        <div>
-          <p class="text-xs text-stone-500">ยอดโอนทั้งสิ้น</p>
-          <p id="qrAmount" class="text-3xl font-bold text-stone-800">฿0</p>
-          <p id="qrPromptPayLabel" class="text-[11px] text-stone-400 mt-0.5">พร้อมเพย์: -</p>
+        <div class="leading-tight">
+          <p class="text-[11px] text-stone-500">ยอดโอนทั้งสิ้น</p>
+          <p id="qrAmount" class="text-2xl font-bold text-stone-800">฿0</p>
+          <p id="qrPromptPayLabel" class="text-[10px] text-stone-400">พร้อมเพย์: -</p>
         </div>
 
-        <div id="qrOrderSummary" class="text-left bg-stone-50 rounded-2xl p-3 text-xs text-stone-600 space-y-1 max-h-32 overflow-y-auto">
+        <div id="qrOrderSummary" class="text-left bg-stone-50 rounded-xl px-2.5 py-1.5 text-[11px] text-stone-600 space-y-0.5 max-h-16 overflow-y-auto">
           <!-- Summary -->
         </div>
 
-        <div class="bg-[#E8F8EE] border border-[#22C55E]/40 rounded-2xl p-3 text-center space-y-1">
-          <p class="text-xs font-bold text-emerald-800">📲 โอนเงินเรียบร้อยแล้ว</p>
-          <p class="text-[11px] text-emerald-700 leading-relaxed">รบกวนส่งสลิปการโอนเงินไปที่ไลน์ร้านค้าด้วยนะค่ะ</p>
-          <p id="qrLineIdLabel" class="text-sm font-bold text-[#06C755] pt-0.5">LINE ID: -</p>
+        <div class="bg-[#E8F8EE] border border-[#22C55E]/40 rounded-xl px-2.5 py-1.5 text-center space-y-0.5">
+          <p class="text-[11px] font-bold text-emerald-800 leading-tight">📲 โอนแล้วส่งสลิปที่ไลน์ร้านค้าค่ะ</p>
+          <p id="qrLineIdLabel" class="text-xs font-bold text-[#06C755] leading-tight">LINE ID: -</p>
         </div>
+      </div>
 
-
-        <button onclick="completePaymentAndOpenLine()" class="tap-scale w-full bg-[#06C755] text-white text-sm font-semibold py-3 rounded-2xl shadow">
+      <div class="px-3 pb-3 pt-1.5 bg-white border-t border-stone-100 shrink-0">
+        <button onclick="completePaymentAndOpenLine()" class="tap-scale w-full bg-[#06C755] text-white text-xs font-semibold py-2.5 rounded-2xl shadow">
           โอนเงินเรียบร้อย & เปิด LINE ร้านค้า
         </button>
       </div>
@@ -683,6 +770,8 @@
         iceCreamQty: 0
       },
       expenses: [],
+      stockAdjustments: [],
+      stockReceipts: [],
       orders: []
     };
 
@@ -745,42 +834,160 @@
         compressor.connect(masterGain);
         masterGain.connect(ctx.destination);
 
-        // Loud 3-burst bell/chime pattern ("กริ๊ง-กริ๊ง-กริ๊ง!")
-        const bursts = [0, 0.24, 0.48, 0.85, 1.09];
-        bursts.forEach((offset, idx) => {
-          const baseFreq = idx >= 3 ? 1567.98 : 1318.51;
-          const harmFreq = baseFreq * 2;
+        // Loud long siren scream (~6.5s alternating high-pitch alarm)
+        const totalDuration = 6.5;
+        const oscMain = ctx.createOscillator();
+        const oscHarm = ctx.createOscillator();
+        const lfo = ctx.createOscillator();
+        const lfoGain = ctx.createGain();
+        const sirenGain = ctx.createGain();
 
-          const osc1 = ctx.createOscillator();
-          const osc2 = ctx.createOscillator();
-          const gain1 = ctx.createGain();
-          const gain2 = ctx.createGain();
+        oscMain.type = 'sawtooth';
+        oscHarm.type = 'square';
 
-          osc1.type = 'triangle';
-          osc1.frequency.setValueAtTime(baseFreq, now + offset);
-          osc1.frequency.exponentialRampToValueAtTime(baseFreq * 1.03, now + offset + 0.06);
+        // Alternating siren sweep between ~1450Hz and ~2850Hz
+        lfo.type = 'sine';
+        lfo.frequency.setValueAtTime(2.6, now);
+        lfoGain.gain.setValueAtTime(720, now);
+        lfo.connect(lfoGain);
 
-          osc2.type = 'square';
-          osc2.frequency.setValueAtTime(harmFreq, now + offset);
+        oscMain.frequency.setValueAtTime(2150, now);
+        oscHarm.frequency.setValueAtTime(2880, now);
+        lfoGain.connect(oscMain.frequency);
+        lfoGain.connect(oscHarm.frequency);
 
-          gain1.gain.setValueAtTime(0.95, now + offset);
-          gain1.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.22);
+        const harmGain = ctx.createGain();
+        harmGain.gain.setValueAtTime(0.45, now);
 
-          gain2.gain.setValueAtTime(0.35, now + offset);
-          gain2.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.16);
+        sirenGain.gain.setValueAtTime(0.001, now);
+        sirenGain.gain.linearRampToValueAtTime(1.0, now + 0.08);
+        sirenGain.gain.setValueAtTime(1.0, now + totalDuration - 0.35);
+        sirenGain.gain.exponentialRampToValueAtTime(0.001, now + totalDuration);
 
-          osc1.connect(gain1);
-          osc2.connect(gain2);
-          gain1.connect(compressor);
-          gain2.connect(compressor);
+        oscMain.connect(sirenGain);
+        oscHarm.connect(harmGain);
+        harmGain.connect(sirenGain);
+        sirenGain.connect(compressor);
 
-          osc1.start(now + offset);
-          osc2.start(now + offset);
-          osc1.stop(now + offset + 0.24);
-          osc2.stop(now + offset + 0.18);
+        oscMain.start(now);
+        oscHarm.start(now);
+        lfo.start(now);
+        oscMain.stop(now + totalDuration + 0.05);
+        oscHarm.stop(now + totalDuration + 0.05);
+        lfo.stop(now + totalDuration + 0.05);
+
+        if (navigator.vibrate) {
+          navigator.vibrate([700, 150, 700, 150, 700, 150, 900, 150, 900]);
+        }
+      } catch (e) {}
+    }
+
+    function requestBrowserNotificationPermission() {
+      try {
+        if ('Notification' in window && Notification.permission === 'default') {
+          Notification.requestPermission().catch(() => {});
+        }
+      } catch (e) {}
+    }
+
+
+    const VAPID_LS_KEY = 'todtim_fcm_vapid_key_v1';
+    let fcmMessaging = null;
+    let swRegistration = null;
+
+    function testSirenAlarm() {
+      unlockAudioContext();
+      requestBrowserNotificationPermission();
+      playOrderAlertSound();
+      showToast('กำลังเล่นเสียงกรี๊ดทดสอบ (6.5 วิ)');
+    }
+
+    async function registerServiceWorkerAndFcmToken() {
+      const vapidInput = document.getElementById('setFcmVapidKey');
+      const tokenBox = document.getElementById('fcmTokenBox');
+      const vapidKey = (vapidInput && vapidInput.value.trim()) || localStorage.getItem(VAPID_LS_KEY) || '';
+      if (vapidKey) {
+        try { localStorage.setItem(VAPID_LS_KEY, vapidKey); } catch (e) {}
+      }
+
+      if (!('serviceWorker' in navigator)) {
+        showToast('เบราว์เซอร์นี้ไม่รองรับ Service Worker');
+        return;
+      }
+
+      try {
+        swRegistration = await navigator.serviceWorker.register('./firebase-messaging-sw.js');
+        if ('Notification' in window && Notification.permission === 'default') {
+          const perm = await Notification.requestPermission();
+          if (perm !== 'granted') {
+            showToast('กรุณาอนุญาตการแจ้งเตือนในเบราว์เซอร์');
+            return;
+          }
+        }
+
+        if (firebaseReady && typeof firebase.messaging === 'function') {
+          fcmMessaging = firebase.messaging();
+          const opts = { serviceWorkerRegistration: swRegistration };
+          if (vapidKey) opts.vapidKey = vapidKey;
+          const token = await fcmMessaging.getToken(opts);
+          if (token) {
+            if (tokenBox) tokenBox.textContent = 'FCM Token: ' + token;
+            if (db) {
+              await db.collection('config').doc('admin_devices').set({
+                tokens: firebase.firestore.FieldValue.arrayUnion(token),
+                updatedAt: Date.now()
+              }, { merge: true }).catch(() => {});
+            }
+            fcmMessaging.onMessage((payload) => {
+              const n = payload && payload.notification ? payload.notification : {};
+              playOrderAlertSound();
+              showToast('🔔 ' + (n.title || 'มีออเดอร์ใหม่เข้ามา!'));
+            });
+            showToast('ลงทะเบียน Service Worker & FCM สำเร็จ');
+            return;
+          }
+        }
+        if (tokenBox) tokenBox.textContent = 'Service Worker พร้อมแล้ว (ยังไม่ได้รับ FCM Token — ตรวจ VAPID Key)';
+        showToast('ลงทะเบียน Service Worker แล้ว');
+      } catch (err) {
+        console.warn('SW/FCM error:', err);
+        if (tokenBox) tokenBox.textContent = 'ลงทะเบียน FCM ไม่สำเร็จ: ' + (err && err.message ? err.message : err);
+        showToast('ตั้งค่า FCM ไม่สำเร็จ (ต้องมีไฟล์ firebase-messaging-sw.js)');
+      }
+    }
+
+    async function showSwOrderNotification(order) {
+      try {
+        const reg = swRegistration || (navigator.serviceWorker && await navigator.serviceWorker.getRegistration('./firebase-messaging-sw.js'));
+        if (!reg || !reg.showNotification || Notification.permission !== 'granted') return false;
+        const body = `${order.customerName || '-'} (${order.building || ''}${order.room ? ' ' + order.room : ''}) ${fmt(order.totalAmount)}`;
+        await reg.showNotification(`🔔 ออเดอร์ใหม่ คิว #${order.queueNo || '-'}`, {
+          body,
+          tag: 'todtim-order-' + (order.docId || order.queueNo || Date.now()),
+          renotify: true,
+          requireInteraction: true,
+          vibrate: [700, 150, 700, 150, 900]
         });
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
 
-        if (navigator.vibrate) navigator.vibrate([350, 120, 350, 120, 500]);
+    function triggerSystemOrderNotification(order) {
+      try {
+        if (!('Notification' in window) || Notification.permission !== 'granted') return;
+        showSwOrderNotification(order);
+        const body = `${order.customerName || '-'} (${order.building || ''}${order.room ? ' ' + order.room : ''}) ${fmt(order.totalAmount)}`;
+        const n = new Notification(`🔔 ออเดอร์ใหม่ คิว #${order.queueNo || '-'}`, {
+          body,
+          tag: 'todtim-order-' + (order.docId || order.queueNo || Date.now()),
+          renotify: true
+        });
+        n.onclick = () => {
+          try { window.focus(); } catch (e) {}
+          n.close();
+        };
       } catch (e) {}
     }
 
@@ -790,8 +997,9 @@
       updateSoundToggleUI();
       if (alertSoundEnabled) {
         unlockAudioContext();
+        requestBrowserNotificationPermission();
         playOrderAlertSound();
-        showToast('เปิดเสียงแจ้งเตือนออเดอร์แล้ว');
+        showToast('เปิดเสียงและแจ้งเตือนออเดอร์แล้ว');
       } else {
         showToast('ปิดเสียงแจ้งเตือนแล้ว');
       }
@@ -839,13 +1047,27 @@
           settings: { ...DEFAULT_STATE.settings, ...(parsed.settings || {}) },
           baseMenu: cleanMenu,
           toppings: cleanToppings,
-          stock: parsed.stock && typeof parsed.stock.iceCreamQty === 'number' ? parsed.stock : { iceCreamQty: 0 },
+          stock: parsed.stock && typeof parsed.stock.iceCreamQty === 'number' ? { iceCreamQty: Number(parsed.stock.iceCreamQty), updatedAt: Number(parsed.stock.updatedAt || 0) } : { iceCreamQty: 0, updatedAt: 0 },
           expenses: Array.isArray(parsed.expenses) ? parsed.expenses : [],
+          stockAdjustments: Array.isArray(parsed.stockAdjustments) ? parsed.stockAdjustments : [],
+          stockReceipts: Array.isArray(parsed.stockReceipts) ? parsed.stockReceipts : [],
           orders: Array.isArray(parsed.orders) ? parsed.orders : []
         };
       } catch {
         return JSON.parse(JSON.stringify(DEFAULT_STATE));
       }
+    }
+
+    const RECEIPTS_BACKUP_KEY = 'todtim_stock_receipts_backup_v1';
+    function loadReceiptsBackup() {
+      try {
+        const raw = localStorage.getItem(RECEIPTS_BACKUP_KEY);
+        const arr = raw ? JSON.parse(raw) : [];
+        return Array.isArray(arr) ? arr : [];
+      } catch { return []; }
+    }
+    function saveReceiptsBackup(list) {
+      try { localStorage.setItem(RECEIPTS_BACKUP_KEY, JSON.stringify((list || []).slice(0, 100))); } catch {}
     }
 
     function saveLocalState() {
@@ -913,13 +1135,17 @@
                 const s = JSON.parse(localStorage.getItem('todtim_custom_images_v1') || 'null');
                 if (s && s.toppings) savedTopImgs = s.toppings;
               } catch (e) {}
+              const defObjMap = Object.fromEntries(DEFAULT_STATE.toppings.map(x => [x.id, x]));
               state.toppings = data.toppings.map(t => ({
+                ...(defObjMap[t.id] || {}),
                 ...t,
                 image: t.image || savedTopImgs[t.id] || curMap[t.id] || imgMap[t.id] || ''
               }));
             }
           }
+          applySavedCustomImages();
           saveLocalState();
+          renderShopInfo();
           renderCustomerMenu();
           if (adminUnlocked) renderAdminMenu();
         } else {
@@ -930,21 +1156,33 @@
         }
       }, (err) => console.warn('Menu sync error:', err.message));
 
-      // 2.5 Sync Stock (allow negative stock & protect recent local updates)
+      // 2.5 Sync Stock (server-authoritative with pending-write guard & reconciliation)
       let lastStockUpdateAt = 0;
       window.markStockUpdated = () => { lastStockUpdateAt = Date.now(); };
-      db.collection('config').doc('stock').onSnapshot((doc) => {
+      db.collection('config').doc('stock').onSnapshot({ includeMetadataChanges: true }, (doc) => {
         if (doc.exists) {
-          const remoteQty = Number(doc.data().iceCreamQty ?? 0);
-          const remoteUpdatedAt = Number(doc.data().updatedAt ?? 0);
-          if (Date.now() - lastStockUpdateAt < 2500 && remoteUpdatedAt < lastStockUpdateAt) {
+          const data = doc.data() || {};
+          const meta = doc.metadata || {};
+          const remoteQty = Number(data.iceCreamQty ?? 0);
+          const remoteUpdatedAt = Number(data.updatedAt ?? 0);
+          const localQty = Number((state.stock && state.stock.iceCreamQty) ?? 0);
+          const localUpdatedAt = Number((state.stock && state.stock.updatedAt) ?? 0);
+
+          if (meta.hasPendingWrites) {
             return;
           }
-          state.stock = { iceCreamQty: remoteQty };
+          // Only push local stock back if local write happened very recently (< 1500ms) and server is older
+          if (localUpdatedAt && remoteUpdatedAt && remoteUpdatedAt < localUpdatedAt && (Date.now() - localUpdatedAt < 1500)) {
+            db.collection('config').doc('stock').set({ iceCreamQty: localQty, updatedAt: localUpdatedAt }, { merge: true }).catch(() => {});
+            return;
+          }
+          state.stock = { iceCreamQty: remoteQty, updatedAt: remoteUpdatedAt || localUpdatedAt || 0 };
           saveLocalState();
           if (adminUnlocked) renderAdminStock();
         } else {
-          db.collection('config').doc('stock').set({ ...state.stock, updatedAt: Date.now() }).catch(() => {});
+          const localQty = Number((state.stock && state.stock.iceCreamQty) ?? 0);
+          const ts = Number((state.stock && state.stock.updatedAt) ?? Date.now());
+          db.collection('config').doc('stock').set({ iceCreamQty: localQty, updatedAt: ts }).catch(() => {});
         }
       }, (err) => console.warn('Stock sync error:', err.message));
 
@@ -959,6 +1197,50 @@
           renderReports();
         }
       }, (err) => console.warn('Expenses sync error:', err.message));
+
+      // 2.7 Sync Stock Wastage / Adjustments
+      db.collection('stock_adjustments').orderBy('createdAt', 'desc').onSnapshot((snapshot) => {
+        const list = [];
+        snapshot.forEach((doc) => list.push({ docId: doc.id, ...doc.data() }));
+        state.stockAdjustments = list;
+        saveLocalState();
+        if (adminUnlocked) {
+          renderStockWastageList();
+      renderStockReceiveList();
+      renderStockReceiveList();
+        }
+      }, (err) => console.warn('Stock adjustments sync error:', err.message));
+
+      // 2.8 Sync Stock Receipts (persist & merge with local backup so history never disappears)
+      db.collection('stock_receipts').orderBy('createdAt', 'desc').onSnapshot((snapshot) => {
+        const cloudList = [];
+        snapshot.forEach((doc) => cloudList.push({ docId: doc.id, ...doc.data() }));
+        const backupList = loadReceiptsBackup();
+        const byKey = new Map();
+        [...cloudList, ...backupList, ...(state.stockReceipts || [])].forEach((r, idx) => {
+          if (!r) return;
+          const k = r.docId || `${r.createdAt || 0}_${r.qty || 0}_${r.note || idx}`;
+          if (!byKey.has(k)) byKey.set(k, r);
+        });
+        const merged = Array.from(byKey.values()).sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
+        state.stockReceipts = merged;
+        saveReceiptsBackup(merged);
+        saveLocalState();
+        if (adminUnlocked) {
+          renderStockReceiveList();
+          updateStockSummaryAndSalesList();
+        }
+      }, (err) => {
+        console.warn('Stock receipts sync error:', err.message);
+        const backupList = loadReceiptsBackup();
+        if (backupList.length && (!state.stockReceipts || !state.stockReceipts.length)) {
+          state.stockReceipts = backupList;
+        }
+        if (adminUnlocked) {
+          renderStockReceiveList();
+          updateStockSummaryAndSalesList();
+        }
+      });
 
       // 3. Sync Orders (Real-time + New Order Alert)
       db.collection('orders').orderBy('createdAt', 'desc').onSnapshot((snapshot) => {
@@ -978,6 +1260,7 @@
         if (latestNewOrder && adminUnlocked) {
           playOrderAlertSound();
           showNewOrderBanner(latestNewOrder);
+          triggerSystemOrderNotification(latestNewOrder);
           showToast(`🔔 ออเดอร์ใหม่! คิว #${latestNewOrder.queueNo || '-'}`);
         }
         isFirstOrderLoad = false;
@@ -1084,7 +1367,7 @@
         return `
           <button onclick="toggleTopping('${t.id}')" class="topping-card tap-scale text-left bg-white rounded-2xl p-3 border-2 ${isSel ? 'selected border-orange-500' : 'border-orange-100/80'} flex items-center gap-2.5 relative shadow-sm">
             ${isSel ? '<span class="absolute top-2 right-2 w-4 h-4 rounded-full bg-orange-500 text-white text-[10px] font-bold flex items-center justify-center">✓</span>' : ''}
-            ${t.image ? `<span class="w-11 h-11 rounded-xl bg-orange-50 overflow-hidden flex items-center justify-center shrink-0 border border-orange-100"><img src="${t.image}" alt="${t.name}" class="w-full h-full object-cover" /></span>` : ''}
+            ${t.image ? `<span class="w-12 h-12 rounded-xl bg-orange-50 overflow-hidden flex items-center justify-center shrink-0 border border-orange-100"><img src="${t.image}" alt="${t.name}" class="w-full h-full object-cover" onerror="this.outerHTML='<span class=\'text-xl\'>${t.icon || '✨'}</span>'" /></span>` : `<span class="w-12 h-12 rounded-xl bg-orange-50 flex items-center justify-center shrink-0 border border-orange-100 text-xl">${t.icon || '✨'}</span>`}
             <div class="min-w-0 pr-3">
               <p class="text-xs font-semibold text-stone-800 truncate">${t.name}</p>
               <p class="text-[11px] font-medium text-orange-600">+${fmt(t.price)}</p>
@@ -1270,12 +1553,7 @@
         const orderedCups = newOrder.items.reduce((s, i) => s + Number(i.qty || 0), 0);
         if (firebaseReady && db) {
           await db.collection('orders').add(newOrder);
-          const nextQty = Number(state.stock.iceCreamQty || 0) - orderedCups;
-          state.stock.iceCreamQty = nextQty;
-          if (window.markStockUpdated) window.markStockUpdated();
-          saveLocalState();
-          await db.collection('config').doc('stock').set({ iceCreamQty: nextQty, updatedAt: Date.now() }).catch(() => {});
-          if (adminUnlocked) renderAdminStock();
+          await deltaStockQty(-orderedCups);
         } else {
           state.orders.unshift({ docId: 'local_' + Date.now(), ...newOrder });
           state.stock.iceCreamQty = Number(state.stock.iceCreamQty || 0) - orderedCups;
@@ -1307,8 +1585,8 @@
         const payload = buildPromptPayPayload(state.settings.promptPay, totalAmount);
         new QRCode(qrContainer, {
           text: payload,
-          width: 184,
-          height: 184,
+          width: 136,
+          height: 136,
           correctLevel: QRCode.CorrectLevel.M
         });
 
@@ -1394,6 +1672,7 @@
       if (input === String(state.settings.pin || '1234')) {
         adminUnlocked = true;
         unlockAudioContext();
+        requestBrowserNotificationPermission();
         updateSoundToggleUI();
         err.classList.add('hidden');
         document.getElementById('adminPinGate').classList.add('hidden');
@@ -1554,17 +1833,9 @@
         if (firebaseReady && db && docId && !docId.startsWith('local_')) {
           await db.collection('orders').doc(docId).update({ status: newStatus });
           if (prevStatus !== 'cancelled' && newStatus === 'cancelled' && cupsCount > 0) {
-            const restored = Number(state.stock.iceCreamQty || 0) + cupsCount;
-            state.stock.iceCreamQty = restored;
-            if (window.markStockUpdated) window.markStockUpdated();
-            saveLocalState();
-            await db.collection('config').doc('stock').set({ iceCreamQty: restored, updatedAt: Date.now() }).catch(() => {});
+            await deltaStockQty(cupsCount);
           } else if (prevStatus === 'cancelled' && newStatus !== 'cancelled' && cupsCount > 0) {
-            const deducted = Number(state.stock.iceCreamQty || 0) - cupsCount;
-            state.stock.iceCreamQty = deducted;
-            if (window.markStockUpdated) window.markStockUpdated();
-            saveLocalState();
-            await db.collection('config').doc('stock').set({ iceCreamQty: deducted, updatedAt: Date.now() }).catch(() => {});
+            await deltaStockQty(-cupsCount);
           }
         } else {
           if (target) {
@@ -1686,9 +1957,14 @@
       } catch (e) {}
       if (firebaseReady && db) {
         try {
+          const heroForCloud = (state.baseMenu.customImage && state.baseMenu.customImage.length < 350000) ? state.baseMenu.customImage : '';
+          const topsForCloud = state.toppings.map(({ image, ...rest }) => ({
+            ...rest,
+            image: (image && image.length < 120000) ? image : ''
+          }));
           await db.collection('config').doc('menu').set({
-            baseMenu: { ...state.baseMenu, customImage: '' },
-            toppings: state.toppings.map(({ image, ...rest }) => rest)
+            baseMenu: { ...state.baseMenu, customImage: heroForCloud },
+            toppings: topsForCloud
           });
         } catch (err) {
           console.error(err);
@@ -1775,6 +2051,8 @@
       const badge = document.getElementById('stockAlertBadge');
       if (qtyEl) qtyEl.textContent = qty;
       if (badge) badge.classList.toggle('hidden', qty >= 10);
+      renderStockWastageList();
+      renderStockReceiveList();
 
       // Count topping usage across non-cancelled orders
       const counts = {};
@@ -1801,24 +2079,159 @@
           <span class="text-xs font-bold text-orange-600 bg-orange-50 px-2.5 py-0.5 rounded-full">ใช้ไป ${cnt} ครั้ง</span>
         </div>
       `).join('');
+
+      updateStockSummaryAndSalesList();
+    }
+
+    let currentStockSummaryRange = 'all';
+    let selectedStockDay = getLocalDateInputValue(Date.now());
+    let selectedStockMonth = selectedStockDay.slice(0, 7);
+
+    function syncStockDateInputs() {
+      const dayEl = document.getElementById('stockDayInput');
+      const monthEl = document.getElementById('stockMonthInput');
+      const wrapEl = document.getElementById('stockDatePickerWrap');
+      if (dayEl && !dayEl.value) dayEl.value = selectedStockDay;
+      if (monthEl && !monthEl.value) monthEl.value = selectedStockMonth;
+      if (dayEl) dayEl.classList.toggle('hidden', currentStockSummaryRange !== 'day');
+      if (monthEl) monthEl.classList.toggle('hidden', currentStockSummaryRange !== 'month');
+      if (wrapEl) wrapEl.classList.toggle('hidden', currentStockSummaryRange === 'all');
+    }
+
+    function onStockDatePickerChange() {
+      const dayEl = document.getElementById('stockDayInput');
+      const monthEl = document.getElementById('stockMonthInput');
+      if (dayEl && dayEl.value) selectedStockDay = dayEl.value;
+      if (monthEl && monthEl.value) selectedStockMonth = monthEl.value;
+      updateStockSummaryAndSalesList();
+    }
+
+    function isTsInStockRange(ts) {
+      const t = Number(ts || 0);
+      if (currentStockSummaryRange === 'all') return true;
+      const d = new Date(t);
+      if (currentStockSummaryRange === 'day') {
+        const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        return key === selectedStockDay;
+      }
+      if (currentStockSummaryRange === 'month') {
+        const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+        return key === selectedStockMonth;
+      }
+      return true;
+    }
+
+    function setStockSummaryRange(range) {
+      currentStockSummaryRange = ['day', 'month', 'all'].includes(range) ? range : 'all';
+      document.querySelectorAll('.stock-range-btn').forEach(b => {
+        const active = b.dataset.stockRange === currentStockSummaryRange;
+        b.className = `stock-range-btn px-2 py-0.5 rounded-lg ${active ? 'bg-orange-500 text-white' : 'text-stone-600'}`;
+      });
+      syncStockDateInputs();
+      updateStockSummaryAndSalesList();
+    }
+
+    function updateStockSummaryAndSalesList() {
+      if (!state.stockReceipts || !state.stockReceipts.length) {
+        const bk = loadReceiptsBackup();
+        if (bk.length) state.stockReceipts = bk;
+      }
+      syncStockDateInputs();
+      const scopedReceipts = (state.stockReceipts || []).filter(r => isTsInStockRange(r.createdAt || 0));
+      const receivedQty = scopedReceipts.reduce((s, r) => s + Math.abs(Number(r.qty || 0)), 0);
+      const validOrders = (state.orders || []).filter(o => o.status !== 'cancelled' && isTsInStockRange(o.createdAt || 0));
+      const soldQty = validOrders.reduce((s, o) => s + (o.items || []).reduce((x, i) => x + Number(i.qty || 0), 0), 0);
+      const scopedAdjustments = (state.stockAdjustments || []).filter(a => isTsInStockRange(a.createdAt || 0));
+      const wastageQty = scopedAdjustments.reduce((s, a) => s + Math.abs(Number(a.qty || 0)), 0);
+
+      const recEl = document.getElementById('stockSummaryReceived');
+      const soldEl = document.getElementById('stockSummarySold');
+      const wasteEl = document.getElementById('stockSummaryWastage');
+      const badgeEl = document.getElementById('stockSalesCountBadge');
+      if (recEl) recEl.textContent = receivedQty.toLocaleString('th-TH');
+      if (soldEl) soldEl.textContent = soldQty.toLocaleString('th-TH');
+      if (wasteEl) wasteEl.textContent = wastageQty.toLocaleString('th-TH');
+      if (badgeEl) badgeEl.textContent = `${soldQty.toLocaleString('th-TH')} ก้อน`;
+
+      const salesEl = document.getElementById('stockSalesList');
+      if (!salesEl) return;
+      const recentOrders = validOrders.slice(0, 20);
+      if (recentOrders.length === 0) {
+        salesEl.innerHTML = `<div class="text-center py-3 text-xs text-stone-400">ยังไม่มีประวัติการขายที่ตัดสต๊อก</div>`;
+        return;
+      }
+      salesEl.innerHTML = recentOrders.map(o => {
+        const cups = (o.items || []).reduce((x, i) => x + Number(i.qty || 0), 0);
+        const d = new Date(o.createdAt || Date.now());
+        const dt = `${formatDateDDMMYYYY(o.createdAt || Date.now())} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+        const cust = `${o.customerName || '-'}${o.building ? ' · ' + o.building : ''}${o.room ? ' ' + o.room : ''}`;
+        return `
+          <div class="flex items-center justify-between gap-2 bg-stone-50 border border-stone-200 rounded-xl px-2.5 py-1.5 text-[11px]">
+            <div class="min-w-0">
+              <span class="font-bold text-stone-800">คิว #${o.queueNo || '-'}</span>
+              <span class="text-stone-600 ml-1">${cust}</span>
+              <span class="text-stone-400 ml-1.5">${dt}</span>
+            </div>
+            <span class="font-bold text-amber-700 shrink-0">−${cups} ก้อน</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function recalcStockFromLedger() {
+      const bought = (state.stockReceipts || []).reduce((s, r) => s + Number(r.qty || 0), 0) || (state.expenses || []).reduce((s, e) => s + (e.category === 'ก้อนไอศกรีม' ? Number(e.stockQty || 0) : 0), 0);
+      const sold = (state.orders || []).filter(o => o.status !== 'cancelled').reduce((s, o) => s + (o.items || []).reduce((x, i) => x + Number(i.qty || 0), 0), 0);
+      const wasted = (state.stockAdjustments || []).reduce((s, a) => s + Math.abs(Number(a.qty || 0)), 0);
+      const calcQty = bought - sold - wasted;
+      await persistStockQty(calcQty);
+      showToast(`คำนวณสต๊อกใหม่เป็น ${calcQty} ก้อน (รับเข้า ${bought} − ขาย ${sold} − เสีย ${wasted})`);
     }
 
     async function persistStockQty(newQty) {
-      state.stock.iceCreamQty = Number(newQty) || 0;
+      const targetQty = Number(newQty) || 0;
+      const ts = Date.now();
+      state.stock = { iceCreamQty: targetQty, updatedAt: ts };
       if (window.markStockUpdated) window.markStockUpdated();
       saveLocalState();
       renderAdminStock();
       if (firebaseReady && db) {
         try {
-          await db.collection('config').doc('stock').set({ iceCreamQty: state.stock.iceCreamQty, updatedAt: Date.now() });
+          await db.collection('config').doc('stock').set({ iceCreamQty: targetQty, updatedAt: ts }, { merge: true });
         } catch (err) {
           console.error(err);
         }
       }
     }
 
+    async function deltaStockQty(delta) {
+      const d = Number(delta) || 0;
+      const ts = Date.now();
+      if (window.markStockUpdated) window.markStockUpdated();
+      if (firebaseReady && db) {
+        try {
+          const ref = db.collection('config').doc('stock');
+          const finalQty = await db.runTransaction(async (tx) => {
+            const snap = await tx.get(ref);
+            const cur = snap.exists ? Number(snap.data().iceCreamQty ?? 0) : Number(state.stock.iceCreamQty || 0);
+            const next = cur + d;
+            tx.set(ref, { iceCreamQty: next, updatedAt: ts }, { merge: true });
+            return next;
+          });
+          state.stock = { iceCreamQty: finalQty, updatedAt: ts };
+          saveLocalState();
+          if (adminUnlocked) renderAdminStock();
+          return finalQty;
+        } catch (err) {
+          console.warn('Stock tx failed, fallback set:', err);
+        }
+      }
+      const fallback = Number(state.stock.iceCreamQty || 0) + d;
+      await persistStockQty(fallback);
+      return fallback;
+    }
+
     async function adjustIceCreamStock(delta) {
-      await persistStockQty(Number(state.stock.iceCreamQty || 0) + delta);
+      await deltaStockQty(delta);
       showToast(`อัปเดตสต๊อกก้อนไอศกรีมเป็น ${state.stock.iceCreamQty} ก้อน`);
     }
 
@@ -1835,37 +2248,199 @@
       showToast('ระบบนับรวมจากออเดอร์ที่ไม่ยกเลิกทั้งหมดให้อัตโนมัติค่ะ');
     }
 
-    // EXPENSES MANAGEMENT
-    function toggleExpStockField() {
-      const catEl = document.getElementById('expCategory');
-      const wrapEl = document.getElementById('expStockQtyWrap');
-      if (!catEl || !wrapEl) return;
-      const isIce = catEl.value === 'ก้อนไอศกรีม';
-      wrapEl.classList.toggle('hidden', !isIce);
-      if (!isIce) {
-        const inp = document.getElementById('expStockQty');
-        if (inp) inp.value = '';
+    function renderStockWastageList() {
+      const el = document.getElementById('stockWastageList');
+      if (!el) return;
+      const list = (state.stockAdjustments || []).slice(0, 15);
+      if (list.length === 0) {
+        el.innerHTML = `<div class="text-center py-2 text-[11px] text-stone-400">ยังไม่มีประวัติตัดสต๊อกทดสอบ/ของเสีย</div>`;
+        return;
+      }
+      el.innerHTML = list.map(a => {
+        const d = new Date(a.createdAt || Date.now());
+        const dt = `${formatDateDDMMYYYY(a.createdAt || Date.now())} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+        const isWaste = String(a.reason || '').includes('เสีย');
+        return `
+          <div class="flex items-center justify-between gap-2 bg-stone-50 border border-stone-200 rounded-xl px-2.5 py-1.5 text-[11px]">
+            <div class="min-w-0">
+              <span class="font-semibold ${isWaste ? 'text-rose-700' : 'text-amber-800'}">${a.reason || 'ตัดสต๊อก'}</span>
+              <span class="text-stone-400 ml-1.5">${dt}</span>
+              ${a.note ? `<p class="text-[10px] text-stone-500 truncate">${a.note}</p>` : ''}
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <span class="font-bold text-rose-600">−${Math.abs(Number(a.qty || 0))} ก้อน</span>
+              <button onclick="deleteStockAdjustment('${a.docId || ''}')" class="text-[10px] text-stone-400 hover:text-rose-600 underline">ลบ</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function deleteStockAdjustment(docId) {
+      if (!confirm('ต้องการลบประวัติตัดสต๊อกรายการนี้หรือไม่? (ไม่เปลี่ยนยอดคงเหลือปัจจุบัน)')) return;
+      try {
+        if (firebaseReady && db && docId && !docId.startsWith('adj_')) {
+          await db.collection('stock_adjustments').doc(docId).delete();
+        } else {
+          state.stockAdjustments = (state.stockAdjustments || []).filter(a => a.docId !== docId);
+          saveLocalState();
+          renderStockWastageList();
+        }
+        showToast('ลบประวัติตัดสต๊อกแล้วค่ะ');
+      } catch (err) {
+        console.error(err);
+        showToast('ลบรายการไม่สำเร็จ');
       }
     }
+
+    async function clearAllStockAdjustments() {
+      if (!confirm('ยืนยันล้างประวัติตัดสต๊อก (ทดสอบ/ของเสีย) ทั้งหมดหรือไม่?')) return;
+      try {
+        if (firebaseReady && db) {
+          const snap = await db.collection('stock_adjustments').get();
+          for (const doc of snap.docs) await doc.ref.delete();
+        }
+        state.stockAdjustments = [];
+        saveLocalState();
+        renderStockWastageList();
+        showToast('ล้างประวัติตัดสต๊อกทั้งหมดแล้วค่ะ');
+      } catch (err) {
+        console.error(err);
+        showToast('ล้างประวัติไม่สำเร็จ');
+      }
+    }
+
+    function renderStockReceiveList() {
+      const el = document.getElementById('stockReceiveList');
+      if (!el) return;
+      const list = (state.stockReceipts || []).slice(0, 15);
+      if (list.length === 0) {
+        el.innerHTML = `<div class="text-center py-1.5 text-[11px] text-emerald-700/70">ยังไม่มีประวัติรับเข้าสต๊อก</div>`;
+        return;
+      }
+      el.innerHTML = list.map(r => {
+        const d = new Date(r.createdAt || Date.now());
+        const dt = `${formatDateDDMMYYYY(r.createdAt || Date.now())} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+        return `
+          <div class="flex items-center justify-between gap-2 bg-white border border-emerald-200 rounded-xl px-2.5 py-1.5 text-[11px]">
+            <div class="min-w-0">
+              <span class="font-semibold text-emerald-800">รับเข้า</span>
+              <span class="text-stone-400 ml-1.5">${dt}</span>
+              ${r.note ? `<p class="text-[10px] text-stone-500 truncate">${r.note}</p>` : ''}
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <span class="font-bold text-emerald-700">+${Math.abs(Number(r.qty || 0))} ก้อน</span>
+              <button onclick="deleteStockReceipt('${r.docId || ''}')" class="text-[10px] text-stone-400 hover:text-rose-600 underline">ลบ</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function receiveStockBatch() {
+      const qtyInp = document.getElementById('stockReceiveQty');
+      const noteInp = document.getElementById('stockReceiveNote');
+      const n = parseInt(qtyInp ? qtyInp.value : '', 10);
+      if (isNaN(n) || n <= 0) {
+        showToast('กรุณากรอกจำนวนก้อนที่รับเข้ามากกว่า 0 ค่ะ');
+        if (qtyInp) qtyInp.focus();
+        return;
+      }
+      const entry = {
+        type: 'receive',
+        qty: n,
+        note: noteInp ? noteInp.value.trim() : '',
+        createdAt: Date.now()
+      };
+      await deltaStockQty(n);
+      let saved = false;
+      if (firebaseReady && db) {
+        try {
+          await db.collection('stock_receipts').add(entry);
+          saved = true;
+        } catch (err) {
+          console.warn('stock_receipts add failed:', err);
+        }
+      }
+      const localEntry = { docId: 'rec_' + Date.now(), ...entry };
+      state.stockReceipts = [localEntry, ...(state.stockReceipts || [])];
+      saveReceiptsBackup(state.stockReceipts);
+      saveLocalState();
+      if (qtyInp) qtyInp.value = '';
+      if (noteInp) noteInp.value = '';
+      renderStockReceiveList();
+      updateStockSummaryAndSalesList();
+      showToast(`รับเข้าสต๊อก +${n} ก้อนเรียบร้อยค่ะ`);
+    }
+
+    async function deleteStockReceipt(docId) {
+      if (!confirm('ต้องการลบประวัติรับเข้าสต๊อกรายการนี้หรือไม่? (ไม่เปลี่ยนยอดคงเหลือปัจจุบัน)')) return;
+      try {
+        if (firebaseReady && db && docId && !docId.startsWith('rec_')) {
+          await db.collection('stock_receipts').doc(docId).delete();
+        } else {
+          state.stockReceipts = (state.stockReceipts || []).filter(r => r.docId !== docId);
+          saveLocalState();
+          renderStockReceiveList();
+        }
+        showToast('ลบประวัติรับเข้าแล้วค่ะ');
+      } catch (err) {
+        console.error(err);
+        showToast('ลบรายการไม่สำเร็จ');
+      }
+    }
+
+    async function deductStockWastage(qty, reason, note = '') {
+      const n = Math.abs(parseInt(qty, 10) || 0);
+      if (!n) return showToast('กรุณาระบุจำนวนก้อนที่ต้องการตัด');
+      const entry = {
+        type: 'wastage',
+        reason: reason || 'ทดสอบ/ของเสีย',
+        qty: n,
+        note: String(note || '').trim(),
+        createdAt: Date.now()
+      };
+      await deltaStockQty(-n);
+      let saved = false;
+      if (firebaseReady && db) {
+        try {
+          await db.collection('stock_adjustments').add(entry);
+          saved = true;
+        } catch (err) {
+          console.warn('stock_adjustments add failed:', err);
+        }
+      }
+      if (!saved) {
+        state.stockAdjustments = [{ docId: 'adj_' + Date.now(), ...entry }, ...(state.stockAdjustments || [])];
+        saveLocalState();
+      }
+      renderStockWastageList();
+      showToast(`ตัดสต๊อก −${n} ก้อน (${entry.reason}) แล้วค่ะ`);
+    }
+
+    async function promptWastageStock() {
+      const qtyStr = prompt('จำนวนก้อนที่ต้องการตัดสต๊อก (ทดสอบ/ของเสีย):', '1');
+      if (qtyStr === null) return;
+      const n = parseInt(qtyStr, 10);
+      if (isNaN(n) || n <= 0) return showToast('กรุณากรอกจำนวนมากกว่า 0');
+      const reasonChoice = prompt('ประเภท: พิมพ์ 1 = ทดสอบ/ชิม, 2 = ของเสีย/ตกหล่น', '2');
+      if (reasonChoice === null) return;
+      const reason = String(reasonChoice).trim() === '1' ? 'ทดสอบ/ชิม' : 'ของเสีย/ตกหล่น';
+      const note = prompt('หมายเหตุเพิ่มเติม (ถ้ามี):', '') || '';
+      await deductStockWastage(n, reason, note);
+    }
+
+    // EXPENSES MANAGEMENT
+    function toggleExpStockField() {}
 
     async function addExpenseRecord() {
       const title = document.getElementById('expTitle').value.trim();
       const category = document.getElementById('expCategory').value;
       const amount = Number(document.getElementById('expAmount').value);
       const note = document.getElementById('expNote').value.trim();
-      const stockQtyInput = document.getElementById('expStockQty');
-      const rawStockQty = stockQtyInput ? parseInt(stockQtyInput.value, 10) : NaN;
-      const stockQty = category === 'ก้อนไอศกรีม'
-        ? (isNaN(rawStockQty) ? 0 : rawStockQty)
-        : 0;
-
-      if (!title || isNaN(amount) || amount <= 0) {
-        showToast('กรุณากรอกชื่อรายการและจำนวนเงินให้ถูกต้องค่ะ');
-        return;
-      }
-      if (category === 'ก้อนไอศกรีม' && (!stockQtyInput || isNaN(stockQty) || stockQty <= 0)) {
-        showToast('กรุณากรอกจำนวนก้อนไอศกรีมที่รับเข้าด้วยค่ะ');
-        if (stockQtyInput) stockQtyInput.focus();
+      if (!title || !category || isNaN(amount) || amount <= 0) {
+        showToast(!category ? 'กรุณาเลือกหมวดหมู่ก่อนค่ะ' : 'กรุณากรอกชื่อรายการและจำนวนเงินให้ถูกต้องค่ะ');
+        if (!category) document.getElementById('expCategory').focus();
         return;
       }
 
@@ -1876,21 +2451,12 @@
         note,
         createdAt: Date.now()
       };
-      if (stockQty > 0) newExp.stockQty = stockQty;
 
       let savedToCloud = false;
-      const nextStockQty = stockQty > 0 ? Number(state.stock.iceCreamQty || 0) + stockQty : Number(state.stock.iceCreamQty || 0);
       try {
         if (firebaseReady && db) {
           await db.collection('expenses').add(newExp);
           savedToCloud = true;
-          if (stockQty > 0) {
-            state.stock.iceCreamQty = nextStockQty;
-            if (window.markStockUpdated) window.markStockUpdated();
-            saveLocalState();
-            await db.collection('config').doc('stock').set({ iceCreamQty: nextStockQty, updatedAt: Date.now() }).catch(() => {});
-            renderAdminStock();
-          }
         }
       } catch (err) {
         console.warn('Firestore expenses add failed, saving locally:', err);
@@ -1901,25 +2467,20 @@
         if (!state.expenses.some(e => e.docId === localDocId)) {
           state.expenses.unshift({ docId: localDocId, ...newExp });
         }
-        if (stockQty > 0) {
-          state.stock.iceCreamQty = nextStockQty;
-          if (window.markStockUpdated) window.markStockUpdated();
-        }
         saveLocalState();
         renderAdminExpenses();
-        renderAdminStock();
         renderReports();
       }
 
       document.getElementById('expTitle').value = '';
+      document.getElementById('expCategory').value = '';
       document.getElementById('expAmount').value = '';
       document.getElementById('expNote').value = '';
-      if (stockQtyInput) stockQtyInput.value = '';
 
       if (savedToCloud) {
-        showToast(stockQty > 0 ? `บันทึกค่าใช้จ่ายและเติมสต๊อก +${stockQty} ก้อนแล้วครับ` : 'บันทึกค่าใช้จ่ายเรียบร้อยค่ะ');
+        showToast('บันทึกค่าใช้จ่ายเรียบร้อยค่ะ');
       } else {
-        showToast(stockQty > 0 ? `บันทึกในเครื่องแล้ว (+${stockQty} ก้อน) · ตรวจ Firestore Rules สำหรับ expenses` : 'บันทึกในเครื่องแล้ว · ตรวจ Firestore Rules สำหรับ expenses');
+        showToast('บันทึกในเครื่องแล้ว · ตรวจ Firestore Rules สำหรับ expenses');
       }
     }
 
@@ -1989,6 +2550,8 @@
     function populateAdminSettings() {
       document.getElementById('setShopName').value = state.settings.shopName || 'ทอดติม';
       document.getElementById('setPromptPay').value = state.settings.promptPay || '';
+      const vapidEl = document.getElementById('setFcmVapidKey');
+      if (vapidEl) vapidEl.value = localStorage.getItem(VAPID_LS_KEY) || '';
       const lineEl = document.getElementById('setLineId');
       if (lineEl) lineEl.value = state.settings.lineId || '';
       document.getElementById('setBuildings').value = (state.settings.buildings || []).join(', ');
@@ -2152,10 +2715,15 @@
           for (const doc of ordersSnap.docs) await doc.ref.delete();
           const expSnap = await db.collection('expenses').get();
           for (const doc of expSnap.docs) await doc.ref.delete();
+          const adjSnap = await db.collection('stock_adjustments').get();
+          for (const doc of adjSnap.docs) await doc.ref.delete();
+          const recSnap = await db.collection('stock_receipts').get();
+          for (const doc of recSnap.docs) await doc.ref.delete();
           await db.collection('config').doc('stock').set({ iceCreamQty: 0 });
         }
         state.orders = [];
         state.expenses = [];
+        state.stockAdjustments = [];
         state.stock = { iceCreamQty: 0 };
         knownOrderIds.clear();
         saveLocalState();
@@ -2169,19 +2737,36 @@
         showToast('เคลียร์ข้อมูลบางส่วนไม่สำเร็จ');
       }
     }
-    try {
-      const savedImgs = JSON.parse(localStorage.getItem('todtim_custom_images_v1') || 'null');
-      if (savedImgs) {
-        if (savedImgs.hero) state.baseMenu.customImage = savedImgs.hero;
-        if (savedImgs.toppings) {
+    function applySavedCustomImages() {
+      try {
+        const savedImgs = JSON.parse(localStorage.getItem('todtim_custom_images_v1') || 'null');
+        if (!savedImgs) return;
+        if (savedImgs.hero) {
+          state.baseMenu.customImage = savedImgs.hero;
+        }
+        if (savedImgs.toppings && Array.isArray(state.toppings)) {
           state.toppings.forEach(t => {
             if (savedImgs.toppings[t.id]) t.image = savedImgs.toppings[t.id];
           });
         }
-      }
-    } catch (e) {}
+      } catch (e) {}
+    }
+    applySavedCustomImages();
 
     try { localStorage.removeItem('todtim_condo_state_v2'); } catch (e) {}
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && adminUnlocked) {
+        unlockAudioContext();
+        renderAdminOrders();
+        renderReports();
+        const latestPending = (state.orders || []).find(o => o.status === 'pending');
+        if (latestPending && latestPending.docId && !knownOrderIds.has('bannered_' + latestPending.docId) && (Date.now() - Number(latestPending.createdAt || 0) < 15 * 60 * 1000)) {
+          knownOrderIds.add('bannered_' + latestPending.docId);
+          showNewOrderBanner(latestPending);
+        }
+      }
+    });
 
     // INIT
     renderShopInfo();
@@ -2190,6 +2775,9 @@
       updateBuilderBar();
     initFirestoreSync();
     toggleExpStockField();
+    if ('serviceWorker' in navigator && 'Notification' in window && Notification.permission === 'granted') {
+      navigator.serviceWorker.register('./firebase-messaging-sw.js').then((reg) => { swRegistration = reg; }).catch(() => {});
+    }
   </script>
 </body>
 </html>
