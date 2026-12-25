@@ -167,10 +167,12 @@
       <div id="adminContent" class="hidden space-y-4">
         <!-- Admin Sub-nav -->
         <div class="flex gap-1.5 bg-white p-1.5 rounded-2xl border border-orange-100 shadow-sm overflow-x-auto no-scrollbar">
-          <button onclick="switchAdminTab('orders')" data-tab="orders" class="admin-tab-btn flex-1 whitespace-nowrap px-3 py-2 rounded-xl text-xs font-semibold bg-orange-500 text-white">ออเดอร์</button>
-          <button onclick="switchAdminTab('reports')" data-tab="reports" class="admin-tab-btn flex-1 whitespace-nowrap px-3 py-2 rounded-xl text-xs font-semibold text-stone-600">ยอดขาย/กำไร</button>
-          <button onclick="switchAdminTab('menu')" data-tab="menu" class="admin-tab-btn flex-1 whitespace-nowrap px-3 py-2 rounded-xl text-xs font-semibold text-stone-600">เมนู/ท็อปปิ้ง</button>
-          <button onclick="switchAdminTab('settings')" data-tab="settings" class="admin-tab-btn flex-1 whitespace-nowrap px-3 py-2 rounded-xl text-xs font-semibold text-stone-600">ตั้งค่า</button>
+          <button onclick="switchAdminTab('orders')" data-tab="orders" class="admin-tab-btn flex-1 whitespace-nowrap px-2.5 py-2 rounded-xl text-xs font-semibold bg-orange-500 text-white">ออเดอร์</button>
+          <button onclick="switchAdminTab('stock')" data-tab="stock" class="admin-tab-btn flex-1 whitespace-nowrap px-2.5 py-2 rounded-xl text-xs font-semibold text-stone-600">สต๊อก</button>
+          <button onclick="switchAdminTab('expenses')" data-tab="expenses" class="admin-tab-btn flex-1 whitespace-nowrap px-2.5 py-2 rounded-xl text-xs font-semibold text-stone-600">ค่าใช้จ่าย</button>
+          <button onclick="switchAdminTab('reports')" data-tab="reports" class="admin-tab-btn flex-1 whitespace-nowrap px-2.5 py-2 rounded-xl text-xs font-semibold text-stone-600">ยอดขาย/กำไร</button>
+          <button onclick="switchAdminTab('menu')" data-tab="menu" class="admin-tab-btn flex-1 whitespace-nowrap px-2.5 py-2 rounded-xl text-xs font-semibold text-stone-600">เมนู</button>
+          <button onclick="switchAdminTab('settings')" data-tab="settings" class="admin-tab-btn flex-1 whitespace-nowrap px-2.5 py-2 rounded-xl text-xs font-semibold text-stone-600">ตั้งค่า</button>
         </div>
 
         <!-- TAB: ORDERS -->
@@ -207,6 +209,90 @@
           </div>
         </div>
 
+        <!-- TAB: STOCK -->
+        <div id="adminTabStock" class="hidden space-y-4">
+          <!-- Ice Cream Block Stock Card -->
+          <div class="bg-white rounded-2xl p-4 border border-orange-100 shadow-sm space-y-3">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="font-bold text-sm text-stone-800">🧊 สต๊อกก้อนไอศกรีมทอด</h3>
+                <p class="text-[11px] text-stone-500">ตัดอัตโนมัติ 1 ก้อน/ถ้วย · คืนอัตโนมัติเมื่อยกเลิกบิล</p>
+              </div>
+              <span id="stockAlertBadge" class="hidden text-[10px] font-bold bg-rose-100 text-rose-700 px-2.5 py-1 rounded-full">ใกล้หมด!</span>
+            </div>
+
+            <div class="bg-orange-50/70 rounded-2xl p-4 flex items-center justify-between border border-orange-100">
+              <div>
+                <p class="text-xs text-stone-500">คงเหลือปัจจุบัน</p>
+                <p class="text-3xl font-bold text-orange-600 leading-tight"><span id="stockIceCreamQty">0</span> <span class="text-sm font-medium text-stone-600">ก้อน</span></p>
+              </div>
+              <div class="flex flex-col gap-1.5">
+                <div class="flex gap-1.5">
+                  <button onclick="adjustIceCreamStock(10)" class="tap-scale bg-emerald-500 text-white text-xs font-semibold px-3 py-1.5 rounded-xl">+10</button>
+                  <button onclick="adjustIceCreamStock(20)" class="tap-scale bg-emerald-600 text-white text-xs font-semibold px-3 py-1.5 rounded-xl">+20</button>
+                </div>
+                <button onclick="promptCustomStock('add')" class="tap-scale bg-white border border-stone-200 text-stone-700 text-[11px] font-semibold px-3 py-1.5 rounded-xl">เติม/ตั้งยอดเอง</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Topping Usage Tracker -->
+          <div class="bg-white rounded-2xl p-4 border border-orange-100 shadow-sm space-y-3">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="font-bold text-sm text-stone-800">📊 นับการใช้ท็อปปิ้ง (ช่วยหาสูตรจริง)</h3>
+                <p class="text-[11px] text-stone-500">นับจำนวนครั้งที่ถูกสั่ง (ไม่รวมบิลยกเลิก) เอาไว้เทียบตอนขวด/ถุงหมด</p>
+              </div>
+              <button onclick="resetToppingUsageStats()" class="text-[10px] font-medium text-stone-500 underline shrink-0">ดูทั้งหมด</button>
+            </div>
+            <div id="toppingUsageList" class="space-y-2">
+              <!-- Rendered by JS -->
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB: EXPENSES -->
+        <div id="adminTabExpenses" class="hidden space-y-4">
+          <div class="bg-white rounded-2xl p-4 border border-orange-100 shadow-sm space-y-3">
+            <h3 class="font-bold text-sm text-stone-800">🧾 บันทึกค่าใช้จ่าย / ค่าวัตถุดิบ</h3>
+            <div class="grid grid-cols-2 gap-2">
+              <div class="col-span-2">
+                <label class="text-[11px] text-stone-500">รายการ *</label>
+                <input id="expTitle" type="text" placeholder="เช่น ซื้อก้อนไอศกรีม 30 ก้อน, ซอสช็อก 1 ขวด" class="w-full text-sm bg-stone-50 border border-stone-200 rounded-xl px-3 py-2" />
+              </div>
+              <div>
+                <label class="text-[11px] text-stone-500">หมวดหมู่</label>
+                <select id="expCategory" class="w-full text-sm bg-stone-50 border border-stone-200 rounded-xl px-3 py-2">
+                  <option value="ก้อนไอศกรีม">ก้อนไอศกรีม</option>
+                  <option value="ท็อปปิ้ง/ซอส">ท็อปปิ้ง/ซอส</option>
+                  <option value="แพ็กเกจจิ้ง">ถ้วย/ช้อน/ถุง</option>
+                  <option value="น้ำมัน/แก๊ส">น้ำมัน/แก๊ส</option>
+                  <option value="อื่น ๆ">อื่น ๆ</option>
+                </select>
+              </div>
+              <div>
+                <label class="text-[11px] text-stone-500">จำนวนเงิน (บาท) *</label>
+                <input id="expAmount" type="number" inputmode="decimal" placeholder="0" class="w-full text-sm bg-stone-50 border border-stone-200 rounded-xl px-3 py-2" />
+              </div>
+              <div class="col-span-2">
+                <label class="text-[11px] text-stone-500">หมายเหตุ (เช่น ซื้อจากแม็คโคร / กี่ขวด)</label>
+                <input id="expNote" type="text" placeholder="ไม่ระบุก็ได้ครับ" class="w-full text-sm bg-stone-50 border border-stone-200 rounded-xl px-3 py-2" />
+              </div>
+            </div>
+            <button onclick="addExpenseRecord()" class="tap-scale w-full bg-orange-500 text-white text-sm font-semibold py-2.5 rounded-xl shadow">+ บันทึกค่าใช้จ่าย</button>
+          </div>
+
+          <div class="bg-white rounded-2xl p-4 border border-orange-100 shadow-sm space-y-2.5">
+            <div class="flex items-center justify-between">
+              <h3 class="font-bold text-sm text-stone-800">รายการค่าใช้จ่ายล่าสุด</h3>
+              <span id="expTotalBadge" class="text-xs font-bold text-rose-600 bg-rose-50 px-2.5 py-1 rounded-full">รวม ฿0</span>
+            </div>
+            <div id="adminExpensesList" class="space-y-2 max-h-80 overflow-y-auto">
+              <!-- Rendered by JS -->
+            </div>
+          </div>
+        </div>
+
         <!-- TAB: REPORTS -->
         <div id="adminTabReports" class="hidden space-y-4">
           <div class="flex items-center justify-between">
@@ -229,13 +315,21 @@
             </div>
             <div class="bg-white rounded-2xl p-3.5 border border-emerald-100 shadow-sm col-span-2 flex items-center justify-between">
               <div>
-                <p class="text-[11px] text-stone-400">กำไรสุทธิ (ไม่รวมบิลยกเลิก)</p>
+                <p class="text-[11px] text-stone-400">กำไรตามสูตร (ยอดขาย − ต้นทุนต่อถ้วย)</p>
                 <p id="kpiProfit" class="text-2xl font-bold text-emerald-600 mt-0.5">฿0</p>
               </div>
               <div class="text-right">
                 <p class="text-[11px] text-stone-400">จำนวนออเดอร์</p>
                 <p id="kpiOrders" class="text-lg font-bold text-stone-800">0</p>
               </div>
+            </div>
+            <div class="bg-white rounded-2xl p-3.5 border border-rose-100 shadow-sm">
+              <p class="text-[11px] text-stone-400">ค่าใช้จ่ายจริงที่บันทึก</p>
+              <p id="kpiActualExpenses" class="text-xl font-bold text-rose-600 mt-0.5">฿0</p>
+            </div>
+            <div class="bg-white rounded-2xl p-3.5 border border-sky-100 shadow-sm">
+              <p class="text-[11px] text-stone-400">กำไรหลังหักค่าใช้จ่ายจริง</p>
+              <p id="kpiNetCashProfit" class="text-xl font-bold text-sky-700 mt-0.5">฿0</p>
             </div>
           </div>
 
@@ -496,6 +590,10 @@
         { id: 't9', icon: '☁️', name: 'มาร์ชเมลโล่', price: 10, cost: 3.5, active: true },
         { id: 't10', icon: '🌈', name: 'เรนโบว์สปริงเคิล', price: 5, cost: 1, active: true }
       ],
+      stock: {
+        iceCreamQty: 50
+      },
+      expenses: [],
       orders: []
     };
 
@@ -528,19 +626,56 @@
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         const ctx = sharedAudioCtx || new AudioCtx();
         const now = ctx.currentTime;
-        [880, 1174.66].forEach((freq, i) => {
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(freq, now + i * 0.16);
-          gain.gain.setValueAtTime(0.32, now + i * 0.16);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.16 + 0.45);
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-          osc.start(now + i * 0.16);
-          osc.stop(now + i * 0.16 + 0.45);
+
+        // Compressor to maximize perceived loudness without hard clipping
+        const compressor = ctx.createDynamicsCompressor();
+        compressor.threshold.setValueAtTime(-12, now);
+        compressor.knee.setValueAtTime(12, now);
+        compressor.ratio.setValueAtTime(8, now);
+        compressor.attack.setValueAtTime(0.003, now);
+        compressor.release.setValueAtTime(0.15, now);
+
+        const masterGain = ctx.createGain();
+        masterGain.gain.setValueAtTime(1.0, now);
+        compressor.connect(masterGain);
+        masterGain.connect(ctx.destination);
+
+        // Loud 3-burst bell/chime pattern ("กริ๊ง-กริ๊ง-กริ๊ง!")
+        const bursts = [0, 0.24, 0.48, 0.85, 1.09];
+        bursts.forEach((offset, idx) => {
+          const baseFreq = idx >= 3 ? 1567.98 : 1318.51;
+          const harmFreq = baseFreq * 2;
+
+          const osc1 = ctx.createOscillator();
+          const osc2 = ctx.createOscillator();
+          const gain1 = ctx.createGain();
+          const gain2 = ctx.createGain();
+
+          osc1.type = 'triangle';
+          osc1.frequency.setValueAtTime(baseFreq, now + offset);
+          osc1.frequency.exponentialRampToValueAtTime(baseFreq * 1.03, now + offset + 0.06);
+
+          osc2.type = 'square';
+          osc2.frequency.setValueAtTime(harmFreq, now + offset);
+
+          gain1.gain.setValueAtTime(0.95, now + offset);
+          gain1.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.22);
+
+          gain2.gain.setValueAtTime(0.35, now + offset);
+          gain2.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.16);
+
+          osc1.connect(gain1);
+          osc2.connect(gain2);
+          gain1.connect(compressor);
+          gain2.connect(compressor);
+
+          osc1.start(now + offset);
+          osc2.start(now + offset);
+          osc1.stop(now + offset + 0.24);
+          osc2.stop(now + offset + 0.18);
         });
-        if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+
+        if (navigator.vibrate) navigator.vibrate([350, 120, 350, 120, 500]);
       } catch (e) {}
     }
 
@@ -592,6 +727,8 @@
           settings: { ...DEFAULT_STATE.settings, ...(parsed.settings || {}) },
           baseMenu: { ...DEFAULT_STATE.baseMenu, ...(parsed.baseMenu || {}) },
           toppings: Array.isArray(parsed.toppings) ? parsed.toppings : DEFAULT_STATE.toppings,
+          stock: parsed.stock && typeof parsed.stock.iceCreamQty === 'number' ? parsed.stock : { iceCreamQty: 50 },
+          expenses: Array.isArray(parsed.expenses) ? parsed.expenses : [],
           orders: Array.isArray(parsed.orders) ? parsed.orders : []
         };
       } catch {
@@ -656,6 +793,29 @@
           }).catch(() => {});
         }
       }, (err) => console.warn('Menu sync error:', err.message));
+
+      // 2.5 Sync Stock
+      db.collection('config').doc('stock').onSnapshot((doc) => {
+        if (doc.exists) {
+          state.stock = { iceCreamQty: Number(doc.data().iceCreamQty ?? 0) };
+          saveLocalState();
+          if (adminUnlocked) renderAdminStock();
+        } else {
+          db.collection('config').doc('stock').set(state.stock).catch(() => {});
+        }
+      }, (err) => console.warn('Stock sync error:', err.message));
+
+      // 2.6 Sync Expenses
+      db.collection('expenses').orderBy('createdAt', 'desc').onSnapshot((snapshot) => {
+        const list = [];
+        snapshot.forEach((doc) => list.push({ docId: doc.id, ...doc.data() }));
+        state.expenses = list;
+        saveLocalState();
+        if (adminUnlocked) {
+          renderAdminExpenses();
+          renderReports();
+        }
+      }, (err) => console.warn('Expenses sync error:', err.message));
 
       // 3. Sync Orders (Real-time + New Order Alert)
       db.collection('orders').orderBy('createdAt', 'desc').onSnapshot((snapshot) => {
@@ -941,10 +1101,14 @@
       };
 
       try {
+        const orderedCups = newOrder.items.reduce((s, i) => s + Number(i.qty || 0), 0);
         if (firebaseReady && db) {
           await db.collection('orders').add(newOrder);
+          const nextQty = Math.max(0, Number(state.stock.iceCreamQty || 0) - orderedCups);
+          await db.collection('config').doc('stock').set({ iceCreamQty: nextQty }).catch(() => {});
         } else {
           state.orders.unshift({ docId: 'local_' + Date.now(), ...newOrder });
+          state.stock.iceCreamQty = Math.max(0, Number(state.stock.iceCreamQty || 0) - orderedCups);
           saveLocalState();
         }
 
@@ -1026,6 +1190,8 @@
         document.getElementById('adminPinGate').classList.add('hidden');
         document.getElementById('adminContent').classList.remove('hidden');
         renderAdminOrders();
+        renderAdminStock();
+        renderAdminExpenses();
         renderReports();
         renderAdminMenu();
         populateAdminSettings();
@@ -1042,9 +1208,11 @@
     }
 
     function switchAdminTab(tab) {
-      ['orders', 'reports', 'menu', 'settings'].forEach(t => {
+      ['orders', 'stock', 'expenses', 'reports', 'menu', 'settings'].forEach(t => {
         document.getElementById('adminTab' + t.charAt(0).toUpperCase() + t.slice(1)).classList.toggle('hidden', t !== tab);
       });
+      if (tab === 'stock') renderAdminStock();
+      if (tab === 'expenses') renderAdminExpenses();
       document.querySelectorAll('.admin-tab-btn').forEach(b => {
         const active = b.dataset.tab === tab;
         b.className = `admin-tab-btn flex-1 whitespace-nowrap px-3 py-2 rounded-xl text-xs font-semibold ${active ? 'bg-orange-500 text-white' : 'text-stone-600'}`;
@@ -1123,13 +1291,31 @@
 
     async function updateOrderStatus(docId, newStatus) {
       try {
+        const target = state.orders.find(o => o.docId === docId);
+        const prevStatus = target ? target.status : null;
+        const cupsCount = target ? (target.items || []).reduce((s, i) => s + Number(i.qty || 0), 0) : 0;
+
         if (firebaseReady && db && docId && !docId.startsWith('local_')) {
           await db.collection('orders').doc(docId).update({ status: newStatus });
+          if (prevStatus !== 'cancelled' && newStatus === 'cancelled' && cupsCount > 0) {
+            const restored = Number(state.stock.iceCreamQty || 0) + cupsCount;
+            await db.collection('config').doc('stock').set({ iceCreamQty: restored }).catch(() => {});
+          } else if (prevStatus === 'cancelled' && newStatus !== 'cancelled' && cupsCount > 0) {
+            const deducted = Math.max(0, Number(state.stock.iceCreamQty || 0) - cupsCount);
+            await db.collection('config').doc('stock').set({ iceCreamQty: deducted }).catch(() => {});
+          }
         } else {
-          const target = state.orders.find(o => o.docId === docId);
-          if (target) target.status = newStatus;
+          if (target) {
+            if (prevStatus !== 'cancelled' && newStatus === 'cancelled') {
+              state.stock.iceCreamQty = Number(state.stock.iceCreamQty || 0) + cupsCount;
+            } else if (prevStatus === 'cancelled' && newStatus !== 'cancelled') {
+              state.stock.iceCreamQty = Math.max(0, Number(state.stock.iceCreamQty || 0) - cupsCount);
+            }
+            target.status = newStatus;
+          }
           saveLocalState();
           renderAdminOrders();
+          renderAdminStock();
           renderReports();
         }
         showToast(`อัปเดตสถานะเป็น "${STATUS_MAP[newStatus].label}"`);
@@ -1161,10 +1347,18 @@
       const cost = validOrders.reduce((s, o) => s + Number(o.totalCost || 0), 0);
       const profit = revenue - cost;
 
+      const validExpenses = (state.expenses || []).filter(e => (e.createdAt || 0) >= minTime);
+      const actualExpenses = validExpenses.reduce((s, e) => s + Number(e.amount || 0), 0);
+      const netCashProfit = revenue - actualExpenses;
+
       document.getElementById('kpiRevenue').textContent = fmt(revenue);
       document.getElementById('kpiCost').textContent = fmt(cost);
       document.getElementById('kpiProfit').textContent = fmt(profit);
       document.getElementById('kpiOrders').textContent = validOrders.length;
+      const expEl = document.getElementById('kpiActualExpenses');
+      const netEl = document.getElementById('kpiNetCashProfit');
+      if (expEl) expEl.textContent = fmt(actualExpenses);
+      if (netEl) netEl.textContent = fmt(netCashProfit);
 
       // Chart
       const ctx = document.getElementById('salesChart');
@@ -1295,6 +1489,161 @@
       state.toppings = state.toppings.filter(x => x.id !== id);
       await persistMenuConfig();
       showToast('ลบท็อปปิ้งเรียบร้อย');
+    }
+
+    // STOCK MANAGEMENT & TOPPING USAGE
+    function renderAdminStock() {
+      const qty = Number((state.stock && state.stock.iceCreamQty) ?? 0);
+      const qtyEl = document.getElementById('stockIceCreamQty');
+      const badge = document.getElementById('stockAlertBadge');
+      if (qtyEl) qtyEl.textContent = qty;
+      if (badge) badge.classList.toggle('hidden', qty >= 10);
+
+      // Count topping usage across non-cancelled orders
+      const counts = {};
+      state.orders.filter(o => o.status !== 'cancelled').forEach(o => {
+        (o.items || []).forEach(item => {
+          const mult = Number(item.qty || 1);
+          (item.toppings || []).forEach(t => {
+            const key = t.name || t.id;
+            counts[key] = (counts[key] || 0) + mult;
+          });
+        });
+      });
+
+      const listEl = document.getElementById('toppingUsageList');
+      if (!listEl) return;
+      const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+      if (entries.length === 0) {
+        listEl.innerHTML = `<div class="text-center py-4 text-xs text-stone-400">ยังไม่มีข้อมูลการใช้ท็อปปิ้ง</div>`;
+        return;
+      }
+      listEl.innerHTML = entries.map(([name, cnt]) => `
+        <div class="flex items-center justify-between bg-stone-50 border border-stone-200 rounded-xl px-3 py-2">
+          <span class="text-xs font-medium text-stone-800">${name}</span>
+          <span class="text-xs font-bold text-orange-600 bg-orange-50 px-2.5 py-0.5 rounded-full">ใช้ไป ${cnt} ครั้ง</span>
+        </div>
+      `).join('');
+    }
+
+    async function persistStockQty(newQty) {
+      state.stock.iceCreamQty = Math.max(0, Number(newQty) || 0);
+      saveLocalState();
+      renderAdminStock();
+      if (firebaseReady && db) {
+        try {
+          await db.collection('config').doc('stock').set({ iceCreamQty: state.stock.iceCreamQty });
+        } catch (err) {
+          console.error(err);
+        }
+      }
+    }
+
+    async function adjustIceCreamStock(delta) {
+      await persistStockQty(Number(state.stock.iceCreamQty || 0) + delta);
+      showToast(`อัปเดตสต๊อกก้อนไอศกรีมเป็น ${state.stock.iceCreamQty} ก้อน`);
+    }
+
+    async function promptCustomStock() {
+      const val = prompt('กรอกจำนวนก้อนไอศกรีมคงเหลือใหม่:', String(state.stock.iceCreamQty || 0));
+      if (val === null) return;
+      const num = parseInt(val, 10);
+      if (isNaN(num) || num < 0) return showToast('กรุณากรอกตัวเลขที่ถูกต้อง');
+      await persistStockQty(num);
+      showToast(`ตั้งยอดสต๊อกเป็น ${num} ก้อนแล้ว`);
+    }
+
+    function resetToppingUsageStats() {
+      showToast('ระบบนับรวมจากออเดอร์ที่ไม่ยกเลิกทั้งหมดให้อัตโนมัติครับ');
+    }
+
+    // EXPENSES MANAGEMENT
+    async function addExpenseRecord() {
+      const title = document.getElementById('expTitle').value.trim();
+      const category = document.getElementById('expCategory').value;
+      const amount = Number(document.getElementById('expAmount').value);
+      const note = document.getElementById('expNote').value.trim();
+
+      if (!title || isNaN(amount) || amount <= 0) {
+        showToast('กรุณากรอกชื่อรายการและจำนวนเงินให้ถูกต้องครับ');
+        return;
+      }
+
+      const newExp = {
+        title,
+        category,
+        amount,
+        note,
+        createdAt: Date.now()
+      };
+
+      try {
+        if (firebaseReady && db) {
+          await db.collection('expenses').add(newExp);
+        } else {
+          state.expenses.unshift({ docId: 'exp_' + Date.now(), ...newExp });
+          saveLocalState();
+          renderAdminExpenses();
+          renderReports();
+        }
+        document.getElementById('expTitle').value = '';
+        document.getElementById('expAmount').value = '';
+        document.getElementById('expNote').value = '';
+        showToast('บันทึกค่าใช้จ่ายเรียบร้อยครับ');
+      } catch (err) {
+        console.error(err);
+        showToast('บันทึกค่าใช้จ่ายไม่สำเร็จ');
+      }
+    }
+
+    async function deleteExpenseRecord(docId) {
+      if (!confirm('ต้องการลบรายการค่าใช้จ่ายนี้หรือไม่?')) return;
+      try {
+        if (firebaseReady && db && docId && !docId.startsWith('exp_')) {
+          await db.collection('expenses').doc(docId).delete();
+        } else {
+          state.expenses = state.expenses.filter(e => e.docId !== docId);
+          saveLocalState();
+          renderAdminExpenses();
+          renderReports();
+        }
+        showToast('ลบรายการเรียบร้อย');
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function renderAdminExpenses() {
+      const list = state.expenses || [];
+      const total = list.reduce((s, e) => s + Number(e.amount || 0), 0);
+      const badge = document.getElementById('expTotalBadge');
+      if (badge) badge.textContent = `รวม ${fmt(total)}`;
+
+      const container = document.getElementById('adminExpensesList');
+      if (!container) return;
+      if (list.length === 0) {
+        container.innerHTML = `<div class="text-center py-6 text-xs text-stone-400">ยังไม่มีรายการค่าใช้จ่ายที่บันทึก</div>`;
+        return;
+      }
+      container.innerHTML = list.map(e => {
+        const dt = new Date(e.createdAt || Date.now()).toLocaleString('th-TH', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+        return `
+          <div class="flex items-start justify-between gap-2 bg-stone-50 border border-stone-200 rounded-xl p-2.5">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span class="text-[10px] font-semibold bg-orange-100 text-orange-700 px-2 py-0.5 rounded-full">${e.category || 'อื่น ๆ'}</span>
+                <span class="text-[10px] text-stone-400">${dt}</span>
+              </div>
+              <p class="text-xs font-semibold text-stone-800 mt-1">${e.title}</p>
+              ${e.note ? `<p class="text-[10px] text-stone-500">${e.note}</p>` : ''}
+            </div>
+            <div class="text-right shrink-0">
+              <p class="text-sm font-bold text-rose-600">−${fmt(e.amount)}</p>
+              <button onclick="deleteExpenseRecord('${e.docId}')" class="text-[10px] text-stone-400 underline mt-0.5">ลบ</button>
+            </div>
+          </div>
+        `;
+      }).join('');
     }
 
     // SETTINGS
