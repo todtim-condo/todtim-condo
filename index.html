@@ -143,7 +143,7 @@
               <span class="w-5 h-5 rounded-full bg-orange-500 text-white text-xs font-bold inline-flex items-center justify-center">1</span>
               <span>เลือกท็อปปิ้งเพิ่มความฟิน</span>
             </h3>
-            <p class="text-xs text-stone-500">เลือกได้หลายอย่าง หรือไม่ใส่ก็ได้ครับ</p>
+            <p class="text-xs text-stone-500">เลือกได้หลายอย่าง</p>
           </div>
           <span id="selectedToppingBadge" class="text-xs font-medium bg-orange-100 text-orange-700 px-2.5 py-1 rounded-full">
             เลือก 0 อย่าง
@@ -1080,12 +1080,18 @@
       };
     }
 
+    function getNextCupNumber() {
+      const existingCups = cart.reduce((sum, item) => sum + Number(item.qty || 0), 0);
+      return existingCups + 1;
+    }
+
     function updateBuilderBar() {
       const calc = getBuilderCalculation();
+      const nextCupNo = getNextCupNumber();
       document.getElementById('selectedToppingBadge').textContent = `เลือก ${calc.chosenToppings.length} อย่าง`;
       document.getElementById('barTotalPrice').textContent = fmt(calc.totalPrice);
       const topLabel = calc.chosenToppings.length > 0 ? `ท็อปปิ้ง ${calc.chosenToppings.length} อย่าง` : 'ไม่มีท็อปปิ้ง';
-      document.getElementById('barSummaryText').textContent = `${currentCupQty} ถ้วย · ${topLabel}`;
+      document.getElementById('barSummaryText').textContent = `ถ้วยที่ ${nextCupNo} · ${topLabel}`;
     }
 
     function addCurrentCupToCart() {
@@ -1107,6 +1113,7 @@
       document.getElementById('cupNoteInput').value = '';
       renderCustomerMenu();
       updateHeaderCart();
+      updateBuilderBar();
       showToast('เพิ่มลงตะกร้าเรียบร้อยครับ');
     }
 
@@ -1174,6 +1181,7 @@
     function removeCartItem(idx) {
       cart.splice(idx, 1);
       updateHeaderCart();
+      updateBuilderBar();
       renderCartModal();
     }
 
@@ -1224,6 +1232,7 @@
         // Clear cart
         cart = [];
         updateHeaderCart();
+      updateBuilderBar();
         closeCartModal();
 
         // Show QR Modal
@@ -2011,6 +2020,7 @@
     renderShopInfo();
     renderCustomerMenu();
     updateHeaderCart();
+      updateBuilderBar();
     initFirestoreSync();
     toggleExpStockField();
   </script>
