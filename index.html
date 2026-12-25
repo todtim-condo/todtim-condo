@@ -1214,7 +1214,7 @@
       // 2.8 Sync Stock Receipts (Cloud Firestore is the single source of truth)
       db.collection('stock_receipts').orderBy('createdAt', 'desc').onSnapshot((snapshot) => {
         const cloudList = [];
-        snapshot.forEach((doc) => cloudList.push({ docId: doc.id, ...doc.data() }));
+        snapshot.forEach((doc) => { const d = doc.data() || {}; cloudList.push({ docId: doc.id, ...d, createdAt: normalizeTs(d.createdAt) }); });
         state.stockReceipts = cloudList;
         saveReceiptsBackup(cloudList);
         saveLocalState();
@@ -2083,6 +2083,10 @@
         </div>
       `).join('');
 
+      document.querySelectorAll('.stock-range-btn').forEach(b => {
+        const active = b.dataset.stockRange === currentStockSummaryRange;
+        b.className = `stock-range-btn px-2 py-0.5 rounded-lg ${active ? 'bg-orange-500 text-white' : 'text-stone-600'}`;
+      });
       updateStockSummaryAndSalesList();
     }
 
@@ -2134,17 +2138,26 @@
       updateStockSummaryAndSalesList();
     }
 
+    function normalizeTs(ts) {
+      if (!ts) return 0;
+      if (typeof ts === 'number') return ts;
+      if (typeof ts === 'object' && typeof ts.toMillis === 'function') return ts.toMillis();
+      if (typeof ts === 'object' && typeof ts.seconds === 'number') return ts.seconds * 1000;
+      const parsed = Date.parse(ts);
+      return isNaN(parsed) ? 0 : parsed;
+    }
+
     function updateStockSummaryAndSalesList() {
       if (!state.stockReceipts || !state.stockReceipts.length) {
         const bk = loadReceiptsBackup();
         if (bk.length) state.stockReceipts = bk;
       }
       syncStockDateInputs();
-      const scopedReceipts = (state.stockReceipts || []).filter(r => isTsInStockRange(r.createdAt || 0));
+      const scopedReceipts = (state.stockReceipts || []).filter(r => isTsInStockRange(normalizeTs(r.createdAt)));
       const receivedQty = scopedReceipts.reduce((s, r) => s + Math.abs(Number(r.qty || 0)), 0);
-      const validOrders = (state.orders || []).filter(o => o.status !== 'cancelled' && isTsInStockRange(o.createdAt || 0));
+      const validOrders = (state.orders || []).filter(o => o.status !== 'cancelled' && isTsInStockRange(normalizeTs(o.createdAt)));
       const soldQty = validOrders.reduce((s, o) => s + (o.items || []).reduce((x, i) => x + Number(i.qty || 0), 0), 0);
-      const scopedAdjustments = (state.stockAdjustments || []).filter(a => isTsInStockRange(a.createdAt || 0));
+      const scopedAdjustments = (state.stockAdjustments || []).filter(a => isTsInStockRange(normalizeTs(a.createdAt)));
       const wastageQty = scopedAdjustments.reduce((s, a) => s + Math.abs(Number(a.qty || 0)), 0);
 
       const recEl = document.getElementById('stockSummaryReceived');
