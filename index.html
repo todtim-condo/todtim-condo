@@ -291,13 +291,7 @@
                 <p class="text-xs text-stone-500">คงเหลือปัจจุบัน</p>
                 <p class="text-3xl font-bold text-orange-600 leading-tight"><span id="stockIceCreamQty">0</span> <span class="text-sm font-medium text-stone-600">ก้อน</span></p>
               </div>
-              <div class="flex flex-col gap-1.5">
-                <div class="flex gap-1.5">
-                  <button onclick="adjustIceCreamStock(10)" class="tap-scale bg-emerald-500 text-white text-xs font-semibold px-3 py-1.5 rounded-xl">+10</button>
-                  <button onclick="adjustIceCreamStock(20)" class="tap-scale bg-emerald-600 text-white text-xs font-semibold px-3 py-1.5 rounded-xl">+20</button>
-                </div>
-                <button onclick="promptCustomStock('add')" class="tap-scale bg-white border border-stone-200 text-stone-700 text-[11px] font-semibold px-3 py-1.5 rounded-xl">ตั้งยอดเอง</button>
-              </div>
+
             </div>
 
             <div class="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-3 space-y-2">
@@ -1188,19 +1182,29 @@
         if (adminUnlocked) {
           renderStockWastageList();
       renderStockReceiveList();
+      renderStockReceiveList();
         }
       }, (err) => console.warn('Stock adjustments sync error:', err.message));
 
-      // 2.8 Sync Stock Receipts
+      // 2.8 Sync Stock Receipts (persist & merge with local fallback so history never disappears)
       db.collection('stock_receipts').orderBy('createdAt', 'desc').onSnapshot((snapshot) => {
-        const list = [];
-        snapshot.forEach((doc) => list.push({ docId: doc.id, ...doc.data() }));
-        state.stockReceipts = list;
+        const cloudList = [];
+        snapshot.forEach((doc) => cloudList.push({ docId: doc.id, ...doc.data() }));
+        const localOnly = (state.stockReceipts || []).filter(r => r && String(r.docId || '').startsWith('rec_'));
+        const merged = [...cloudList, ...localOnly].sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
+        state.stockReceipts = merged;
         saveLocalState();
         if (adminUnlocked) {
           renderStockReceiveList();
+          updateStockSummaryAndSalesList();
         }
-      }, (err) => console.warn('Stock receipts sync error:', err.message));
+      }, (err) => {
+        console.warn('Stock receipts sync error:', err.message);
+        if (adminUnlocked) {
+          renderStockReceiveList();
+          updateStockSummaryAndSalesList();
+        }
+      });
 
       // 3. Sync Orders (Real-time + New Order Alert)
       db.collection('orders').orderBy('createdAt', 'desc').onSnapshot((snapshot) => {
@@ -2205,7 +2209,6 @@
           for (const doc of snap.docs) await doc.ref.delete();
         }
         state.stockAdjustments = [];
-        state.stockReceipts = [];
         saveLocalState();
         renderStockWastageList();
         showToast('ล้างประวัติตัดสต๊อกทั้งหมดแล้วค่ะ');
@@ -2274,6 +2277,7 @@
       if (qtyInp) qtyInp.value = '';
       if (noteInp) noteInp.value = '';
       renderStockReceiveList();
+      updateStockSummaryAndSalesList();
       showToast(`รับเข้าสต๊อก +${n} ก้อนเรียบร้อยค่ะ`);
     }
 
