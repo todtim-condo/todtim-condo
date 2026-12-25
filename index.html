@@ -994,7 +994,7 @@
           settings: { ...DEFAULT_STATE.settings, ...(parsed.settings || {}) },
           baseMenu: cleanMenu,
           toppings: cleanToppings,
-          stock: parsed.stock && typeof parsed.stock.iceCreamQty === 'number' ? parsed.stock : { iceCreamQty: 0 },
+          stock: parsed.stock && typeof parsed.stock.iceCreamQty === 'number' ? { iceCreamQty: Number(parsed.stock.iceCreamQty), updatedAt: Number(parsed.stock.updatedAt || 0) } : { iceCreamQty: 0, updatedAt: 0 },
           expenses: Array.isArray(parsed.expenses) ? parsed.expenses : [],
           stockAdjustments: Array.isArray(parsed.stockAdjustments) ? parsed.stockAdjustments : [],
           orders: Array.isArray(parsed.orders) ? parsed.orders : []
@@ -1093,22 +1093,31 @@
       window.markStockUpdated = () => { lastStockUpdateAt = Date.now(); };
       db.collection('config').doc('stock').onSnapshot({ includeMetadataChanges: true }, (doc) => {
         if (doc.exists) {
+          const data = doc.data() || {};
           const meta = doc.metadata || {};
-          // Ignore intermediate local echo if we just wrote locally and it hasn't settled,
-          // UNLESS it's a server snapshot after our last update
-          const remoteQty = Number(doc.data().iceCreamQty ?? 0);
-          const remoteUpdatedAt = Number(doc.data().updatedAt ?? 0);
-          if (meta.hasPendingWrites && (Date.now() - lastStockUpdateAt < 4000)) {
+          const remoteQty = Number(data.iceCreamQty ?? 0);
+          const remoteUpdatedAt = Number(data.updatedAt ?? 0);
+          const localQty = Number((state.stock && state.stock.iceCreamQty) ?? 0);
+          const localUpdatedAt = Number((state.stock && state.stock.updatedAt) ?? 0);
+
+          if (meta.hasPendingWrites) {
             return;
           }
-          if (remoteUpdatedAt && lastStockUpdateAt && remoteUpdatedAt < lastStockUpdateAt && (Date.now() - lastStockUpdateAt < 2500)) {
+          // Protect newer local stock writes (e.g., from expenses or manual add) against older/stale server snapshots
+          if (localUpdatedAt && remoteUpdatedAt && remoteUpdatedAt < localUpdatedAt) {
+            db.collection('config').doc('stock').set({ iceCreamQty: localQty, updatedAt: localUpdatedAt }, { merge: true }).catch(() => {});
             return;
           }
-          state.stock = { iceCreamQty: remoteQty };
+          if (lastStockUpdateAt && (Date.now() - lastStockUpdateAt < 5000) && remoteQty !== localQty) {
+            return;
+          }
+          state.stock = { iceCreamQty: remoteQty, updatedAt: remoteUpdatedAt || localUpdatedAt || 0 };
           saveLocalState();
           if (adminUnlocked) renderAdminStock();
         } else {
-          db.collection('config').doc('stock').set({ ...state.stock, updatedAt: Date.now() }).catch(() => {});
+          const localQty = Number((state.stock && state.stock.iceCreamQty) ?? 0);
+          const ts = Number((state.stock && state.stock.updatedAt) ?? Date.now());
+          db.collection('config').doc('stock').set({ iceCreamQty: localQty, updatedAt: ts }).catch(() => {});
         }
       }, (err) => console.warn('Stock sync error:', err.message));
 
@@ -1970,16 +1979,14 @@
 
     async function persistStockQty(newQty) {
       const targetQty = Number(newQty) || 0;
-      state.stock.iceCreamQty = targetQty;
+      const ts = Date.now();
+      state.stock = { iceCreamQty: targetQty, updatedAt: ts };
       if (window.markStockUpdated) window.markStockUpdated();
       saveLocalState();
       renderAdminStock();
       if (firebaseReady && db) {
         try {
-          const ref = db.collection('config').doc('stock');
-          await db.runTransaction(async (tx) => {
-            tx.set(ref, { iceCreamQty: targetQty, updatedAt: Date.now() }, { merge: true });
-          });
+          await db.collection('config').doc('stock').set({ iceCreamQty: targetQty, updatedAt: ts }, { merge: true });
         } catch (err) {
           console.error(err);
         }
@@ -1988,6 +1995,7 @@
 
     async function deltaStockQty(delta) {
       const d = Number(delta) || 0;
+      const ts = Date.now();
       if (window.markStockUpdated) window.markStockUpdated();
       if (firebaseReady && db) {
         try {
@@ -1996,10 +2004,10 @@
             const snap = await tx.get(ref);
             const cur = snap.exists ? Number(snap.data().iceCreamQty ?? 0) : Number(state.stock.iceCreamQty || 0);
             const next = cur + d;
-            tx.set(ref, { iceCreamQty: next, updatedAt: Date.now() }, { merge: true });
+            tx.set(ref, { iceCreamQty: next, updatedAt: ts }, { merge: true });
             return next;
           });
-          state.stock.iceCreamQty = finalQty;
+          state.stock = { iceCreamQty: finalQty, updatedAt: ts };
           saveLocalState();
           if (adminUnlocked) renderAdminStock();
           return finalQty;
