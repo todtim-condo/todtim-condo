@@ -262,7 +262,10 @@
                 <h3 class="font-bold text-sm text-stone-800">🧊 สต๊อกก้อนไอศกรีมทอด</h3>
                 <p class="text-[11px] text-stone-500">ตัดอัตโนมัติ 1 ก้อน/ถ้วย · คืนอัตโนมัติเมื่อยกเลิกบิล</p>
               </div>
-              <span id="stockAlertBadge" class="hidden text-[10px] font-bold bg-rose-100 text-rose-700 px-2.5 py-1 rounded-full">ใกล้หมด!</span>
+              <div class="flex items-center gap-1.5">
+                <button onclick="recalcStockFromLedger()" class="text-[10px] font-semibold bg-sky-50 border border-sky-200 text-sky-700 px-2 py-1 rounded-full">คำนวณใหม่จากบิล</button>
+                <span id="stockAlertBadge" class="hidden text-[10px] font-bold bg-rose-100 text-rose-700 px-2.5 py-1 rounded-full">ใกล้หมด!</span>
+              </div>
             </div>
 
             <div class="bg-orange-50/70 rounded-2xl p-4 flex items-center justify-between border border-orange-100">
@@ -282,7 +285,10 @@
             <div class="pt-1 space-y-2">
               <div class="flex items-center justify-between">
                 <p class="text-xs font-semibold text-stone-700">ตัดสต๊อก (ทดสอบ / ของเสีย)</p>
-                <span class="text-[10px] text-stone-400">บันทึกประวัติแยกจากยอดขาย</span>
+                <div class="flex items-center gap-2">
+                  <span class="text-[10px] text-stone-400">บันทึกประวัติแยกจากยอดขาย</span>
+                  <button onclick="clearAllStockAdjustments()" class="text-[10px] font-medium text-rose-600 underline">ล้างประวัติทั้งหมด</button>
+                </div>
               </div>
               <div class="grid grid-cols-3 gap-1.5">
                 <button onclick="deductStockWastage(1, 'ทดสอบ/ชิม')" class="tap-scale bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold py-2 rounded-xl">-1 ทดสอบ</button>
@@ -1103,12 +1109,9 @@
           if (meta.hasPendingWrites) {
             return;
           }
-          // Protect newer local stock writes (e.g., from expenses or manual add) against older/stale server snapshots
-          if (localUpdatedAt && remoteUpdatedAt && remoteUpdatedAt < localUpdatedAt) {
+          // Only push local stock back if local write happened very recently (< 1500ms) and server is older
+          if (localUpdatedAt && remoteUpdatedAt && remoteUpdatedAt < localUpdatedAt && (Date.now() - localUpdatedAt < 1500)) {
             db.collection('config').doc('stock').set({ iceCreamQty: localQty, updatedAt: localUpdatedAt }, { merge: true }).catch(() => {});
-            return;
-          }
-          if (lastStockUpdateAt && (Date.now() - lastStockUpdateAt < 5000) && remoteQty !== localQty) {
             return;
           }
           state.stock = { iceCreamQty: remoteQty, updatedAt: remoteUpdatedAt || localUpdatedAt || 0 };
@@ -1977,6 +1980,15 @@
       `).join('');
     }
 
+    async function recalcStockFromLedger() {
+      const bought = (state.expenses || []).reduce((s, e) => s + (e.category === 'ก้อนไอศกรีม' ? Number(e.stockQty || 0) : 0), 0);
+      const sold = (state.orders || []).filter(o => o.status !== 'cancelled').reduce((s, o) => s + (o.items || []).reduce((x, i) => x + Number(i.qty || 0), 0), 0);
+      const wasted = (state.stockAdjustments || []).reduce((s, a) => s + Math.abs(Number(a.qty || 0)), 0);
+      const calcQty = bought - sold - wasted;
+      await persistStockQty(calcQty);
+      showToast(`คำนวณสต๊อกใหม่เป็น ${calcQty} ก้อน (รับเข้า ${bought} − ขาย ${sold} − เสีย ${wasted})`);
+    }
+
     async function persistStockQty(newQty) {
       const targetQty = Number(newQty) || 0;
       const ts = Date.now();
@@ -2051,16 +2063,53 @@
         const dt = `${formatDateDDMMYYYY(a.createdAt || Date.now())} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
         const isWaste = String(a.reason || '').includes('เสีย');
         return `
-          <div class="flex items-center justify-between bg-stone-50 border border-stone-200 rounded-xl px-2.5 py-1.5 text-[11px]">
+          <div class="flex items-center justify-between gap-2 bg-stone-50 border border-stone-200 rounded-xl px-2.5 py-1.5 text-[11px]">
             <div class="min-w-0">
               <span class="font-semibold ${isWaste ? 'text-rose-700' : 'text-amber-800'}">${a.reason || 'ตัดสต๊อก'}</span>
               <span class="text-stone-400 ml-1.5">${dt}</span>
               ${a.note ? `<p class="text-[10px] text-stone-500 truncate">${a.note}</p>` : ''}
             </div>
-            <span class="font-bold text-rose-600 shrink-0">−${Math.abs(Number(a.qty || 0))} ก้อน</span>
+            <div class="flex items-center gap-2 shrink-0">
+              <span class="font-bold text-rose-600">−${Math.abs(Number(a.qty || 0))} ก้อน</span>
+              <button onclick="deleteStockAdjustment('${a.docId || ''}')" class="text-[10px] text-stone-400 hover:text-rose-600 underline">ลบ</button>
+            </div>
           </div>
         `;
       }).join('');
+    }
+
+    async function deleteStockAdjustment(docId) {
+      if (!confirm('ต้องการลบประวัติตัดสต๊อกรายการนี้หรือไม่? (ไม่เปลี่ยนยอดคงเหลือปัจจุบัน)')) return;
+      try {
+        if (firebaseReady && db && docId && !docId.startsWith('adj_')) {
+          await db.collection('stock_adjustments').doc(docId).delete();
+        } else {
+          state.stockAdjustments = (state.stockAdjustments || []).filter(a => a.docId !== docId);
+          saveLocalState();
+          renderStockWastageList();
+        }
+        showToast('ลบประวัติตัดสต๊อกแล้วค่ะ');
+      } catch (err) {
+        console.error(err);
+        showToast('ลบรายการไม่สำเร็จ');
+      }
+    }
+
+    async function clearAllStockAdjustments() {
+      if (!confirm('ยืนยันล้างประวัติตัดสต๊อก (ทดสอบ/ของเสีย) ทั้งหมดหรือไม่?')) return;
+      try {
+        if (firebaseReady && db) {
+          const snap = await db.collection('stock_adjustments').get();
+          for (const doc of snap.docs) await doc.ref.delete();
+        }
+        state.stockAdjustments = [];
+        saveLocalState();
+        renderStockWastageList();
+        showToast('ล้างประวัติตัดสต๊อกทั้งหมดแล้วค่ะ');
+      } catch (err) {
+        console.error(err);
+        showToast('ล้างประวัติไม่สำเร็จ');
+      }
     }
 
     async function deductStockWastage(qty, reason, note = '') {
@@ -2153,7 +2202,16 @@
           await db.collection('expenses').add(newExp);
           savedToCloud = true;
           if (stockQty > 0) {
-            await deltaStockQty(stockQty);
+            const ts = Date.now();
+            await db.collection('config').doc('stock').set({
+              iceCreamQty: firebase.firestore.FieldValue.increment(stockQty),
+              updatedAt: ts
+            }, { merge: true });
+            const freshSnap = await db.collection('config').doc('stock').get();
+            const freshQty = freshSnap.exists ? Number(freshSnap.data().iceCreamQty ?? nextStockQty) : nextStockQty;
+            state.stock = { iceCreamQty: freshQty, updatedAt: ts };
+            saveLocalState();
+            if (adminUnlocked) renderAdminStock();
           }
         }
       } catch (err) {
