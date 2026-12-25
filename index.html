@@ -2153,12 +2153,26 @@
         if (bk.length) state.stockReceipts = bk;
       }
       syncStockDateInputs();
-      const scopedReceipts = (state.stockReceipts || []).filter(r => isTsInStockRange(normalizeTs(r.createdAt)));
-      const receivedQty = scopedReceipts.reduce((s, r) => s + Math.abs(Number(r.qty || 0)), 0);
-      const validOrders = (state.orders || []).filter(o => o.status !== 'cancelled' && isTsInStockRange(normalizeTs(o.createdAt)));
-      const soldQty = validOrders.reduce((s, o) => s + (o.items || []).reduce((x, i) => x + Number(i.qty || 0), 0), 0);
-      const scopedAdjustments = (state.stockAdjustments || []).filter(a => isTsInStockRange(normalizeTs(a.createdAt)));
-      const wastageQty = scopedAdjustments.reduce((s, a) => s + Math.abs(Number(a.qty || 0)), 0);
+
+      const receiptsArr = Array.isArray(state.stockReceipts) ? state.stockReceipts : [];
+      const ordersArr = Array.isArray(state.orders) ? state.orders : [];
+      const adjustmentsArr = Array.isArray(state.stockAdjustments) ? state.stockAdjustments : [];
+
+      const scopedReceipts = currentStockSummaryRange === 'all'
+        ? receiptsArr
+        : receiptsArr.filter(r => isTsInStockRange(normalizeTs(r && r.createdAt)));
+      const receivedQty = scopedReceipts.reduce((s, r) => s + Math.abs(Number((r && r.qty) || 0)), 0);
+
+      const activeOrders = ordersArr.filter(o => o && o.status !== 'cancelled');
+      const validOrders = currentStockSummaryRange === 'all'
+        ? activeOrders
+        : activeOrders.filter(o => isTsInStockRange(normalizeTs(o.createdAt)));
+      const soldQty = validOrders.reduce((s, o) => s + (Array.isArray(o.items) ? o.items : []).reduce((x, i) => x + Number((i && i.qty) || 0), 0), 0);
+
+      const scopedAdjustments = currentStockSummaryRange === 'all'
+        ? adjustmentsArr
+        : adjustmentsArr.filter(a => isTsInStockRange(normalizeTs(a && a.createdAt)));
+      const wastageQty = scopedAdjustments.reduce((s, a) => s + Math.abs(Number((a && a.qty) || 0)), 0);
 
       const recEl = document.getElementById('stockSummaryReceived');
       const soldEl = document.getElementById('stockSummarySold');
@@ -2791,8 +2805,14 @@
     renderShopInfo();
     renderCustomerMenu();
     updateHeaderCart();
-      updateBuilderBar();
+    updateBuilderBar();
     initFirestoreSync();
+    setTimeout(() => {
+      if (adminUnlocked) {
+        renderAdminStock();
+        updateStockSummaryAndSalesList();
+      }
+    }, 600);
     toggleExpStockField();
     if ('serviceWorker' in navigator && 'Notification' in window && Notification.permission === 'granted') {
       navigator.serviceWorker.register('./firebase-messaging-sw.js').then((reg) => { swRegistration = reg; }).catch(() => {});
