@@ -365,8 +365,9 @@
                 <input id="expTitle" type="text" placeholder="เช่น ซื้อก้อนไอศกรีม 30 ก้อน, ซอสช็อก 1 ขวด" class="w-full text-sm bg-stone-50 border border-stone-200 rounded-xl px-3 py-2" />
               </div>
               <div>
-                <label class="text-[11px] text-stone-500">หมวดหมู่</label>
-                <select id="expCategory" onchange="toggleExpStockField()" class="w-full text-sm bg-stone-50 border border-stone-200 rounded-xl px-3 py-2">
+                <label class="text-[11px] text-stone-500">หมวดหมู่ *</label>
+                <select id="expCategory" required onchange="toggleExpStockField()" class="w-full text-sm bg-stone-50 border border-stone-200 rounded-xl px-3 py-2">
+                  <option value="" selected disabled>-- เลือกหมวดหมู่ --</option>
                   <option value="ก้อนไอศกรีม">ก้อนไอศกรีม</option>
                   <option value="ท็อปปิ้ง/ซอส">ท็อปปิ้ง/ซอส</option>
                   <option value="แพ็กเกจจิ้ง">ถ้วย/ช้อน/ถุง</option>
@@ -2346,8 +2347,9 @@
       const category = document.getElementById('expCategory').value;
       const amount = Number(document.getElementById('expAmount').value);
       const note = document.getElementById('expNote').value.trim();
-      if (!title || isNaN(amount) || amount <= 0) {
-        showToast('กรุณากรอกชื่อรายการและจำนวนเงินให้ถูกต้องค่ะ');
+      if (!title || !category || isNaN(amount) || amount <= 0) {
+        showToast(!category ? 'กรุณาเลือกหมวดหมู่ก่อนค่ะ' : 'กรุณากรอกชื่อรายการและจำนวนเงินให้ถูกต้องค่ะ');
+        if (!category) document.getElementById('expCategory').focus();
         return;
       }
 
@@ -2380,6 +2382,7 @@
       }
 
       document.getElementById('expTitle').value = '';
+      document.getElementById('expCategory').value = '';
       document.getElementById('expAmount').value = '';
       document.getElementById('expNote').value = '';
 
