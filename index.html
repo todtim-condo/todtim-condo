@@ -73,6 +73,24 @@
     <!-- ==================== CUSTOMER VIEW ==================== -->
     <section id="customerView" class="space-y-5">
 
+      <!-- ORDERING STEPS BAR -->
+      <div class="bg-white rounded-2xl p-3 border border-orange-100 shadow-sm">
+        <div class="grid grid-cols-3 gap-1 text-center">
+          <div class="flex flex-col items-center gap-1">
+            <span class="w-6 h-6 rounded-full bg-orange-500 text-white text-xs font-bold flex items-center justify-center shadow-sm">1</span>
+            <span class="text-[11px] font-semibold text-stone-700 leading-tight">เลือกท็อปปิ้ง</span>
+          </div>
+          <div class="flex flex-col items-center gap-1 relative">
+            <span class="w-6 h-6 rounded-full bg-orange-500 text-white text-xs font-bold flex items-center justify-center shadow-sm">2</span>
+            <span class="text-[11px] font-semibold text-stone-700 leading-tight">เพิ่มลงตะกร้า</span>
+          </div>
+          <div class="flex flex-col items-center gap-1">
+            <span class="w-6 h-6 rounded-full bg-orange-500 text-white text-xs font-bold flex items-center justify-center shadow-sm">3</span>
+            <span class="text-[11px] font-semibold text-stone-700 leading-tight">สั่งซื้อ & โอน QR</span>
+          </div>
+        </div>
+      </div>
+
       <!-- HERO SINGLE SIGNATURE MENU -->
       <div class="bg-white rounded-3xl overflow-hidden shadow-md shadow-orange-100/70 border border-orange-100">
         <div class="hero-gradient p-5 text-white relative overflow-hidden">
@@ -90,18 +108,23 @@
 
         <div class="p-4 flex items-center justify-between gap-4">
           <div>
-            <p class="text-xs text-stone-400">ราคาเริ่มต้น (ต่อถ้วย)</p>
+            <p class="text-xs text-stone-400">ราคาเริ่มต้น (1 ถ้วย = 1 ก้อน)</p>
             <div class="flex items-baseline gap-2">
-              <span id="heroItemPrice" class="text-2xl font-bold text-orange-600">฿49</span>
-              <span id="heroItemComparePrice" class="text-sm text-stone-300 line-through">฿59</span>
+              <span id="heroItemPrice" class="text-2xl font-bold text-orange-600">฿45</span>
+              <span id="heroItemComparePrice" class="text-sm text-stone-300 line-through">฿55</span>
             </div>
           </div>
+          <span class="text-xs font-semibold bg-amber-50 border border-amber-200 text-amber-800 px-3 py-1.5 rounded-2xl">
+            1 ถ้วย / 1 ก้อน
+          </span>
+        </div>
 
-          <div class="flex items-center gap-3 bg-stone-50 border border-stone-200 rounded-2xl p-1.5">
-            <button onclick="changeCupQty(-1)" class="tap-scale w-9 h-9 rounded-xl bg-white border border-stone-200 text-stone-700 font-bold text-lg flex items-center justify-center shadow-sm">−</button>
-            <span id="cupQtyDisplay" class="w-6 text-center font-bold text-base text-stone-800">1</span>
-            <button onclick="changeCupQty(1)" class="tap-scale w-9 h-9 rounded-xl bg-stone-800 text-white font-bold text-lg flex items-center justify-center shadow-sm">+</button>
-          </div>
+        <!-- REMARK: RAINBOW SPRINKLES & SAUCE -->
+        <div class="mx-4 mb-3 bg-orange-50/80 border border-orange-200/80 rounded-2xl px-3.5 py-2.5 flex items-start gap-2">
+          <span class="text-base leading-none mt-0.5">🌈</span>
+          <p class="text-xs text-orange-900 leading-relaxed">
+            <strong>หมายเหตุ:</strong> ทางร้านจะ<strong>โรยเกร็ดเรนโบว์ และราดซอสให้</strong>ทุกถ้วยครับ (หากไม่รับสามารถแจ้งในช่องหมายเหตุด้านล่างได้)
+          </p>
         </div>
 
         <!-- CLEAN ICE CREAM BOWLS PHOTO -->
@@ -117,7 +140,8 @@
         <div class="flex items-end justify-between">
           <div>
             <h3 class="font-bold text-base text-stone-800 flex items-center gap-1.5">
-              <span>🔥</span> เลือกท็อปปิ้งเพิ่มความฟิน
+              <span class="w-5 h-5 rounded-full bg-orange-500 text-white text-xs font-bold inline-flex items-center justify-center">1</span>
+              <span>เลือกท็อปปิ้งเพิ่มความฟิน</span>
             </h3>
             <p class="text-xs text-stone-500">เลือกได้หลายอย่าง หรือไม่ใส่ก็ได้ครับ</p>
           </div>
@@ -143,7 +167,7 @@
           <div class="flex items-center gap-2.5 text-left">
             <span class="w-8 h-8 rounded-xl bg-white/20 flex items-center justify-center text-base">🛒</span>
             <div>
-              <p class="text-xs text-orange-50 leading-none">เพิ่มลงตะกร้า</p>
+              <p class="text-xs text-orange-50 leading-none">ขั้นที่ 2 · เพิ่มลงตะกร้า</p>
               <p id="barSummaryText" class="text-xs font-semibold mt-0.5 leading-none">1 ถ้วย · ไม่มีท็อปปิ้ง</p>
             </div>
           </div>
@@ -375,6 +399,16 @@
                   <input id="editBaseCost" type="number" class="w-full text-sm bg-stone-50 border border-stone-200 rounded-xl px-3 py-2" />
                 </div>
               </div>
+              <div class="bg-stone-50 border border-stone-200 rounded-xl p-2.5 space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                  <label class="text-[11px] font-medium text-stone-600">รูปถ้วยไอศกรีมทอดหน้าเมนู (อัปโหลดเอง)</label>
+                  <button type="button" onclick="resetHeroImage()" class="text-[10px] font-medium text-stone-500 underline">ใช้รูปเดิม</button>
+                </div>
+                <div class="flex items-center gap-2.5">
+                  <img id="editHeroPreview" src="" alt="ตัวอย่างรูปเมนู" class="w-16 h-12 rounded-lg object-cover border border-stone-200 bg-white shrink-0" />
+                  <input id="editHeroFile" type="file" accept="image/*" onchange="handleHeroImageUpload(event)" class="text-[11px] text-stone-600 w-full file:mr-2 file:py-1.5 file:px-2.5 file:rounded-lg file:border-0 file:bg-orange-100 file:text-orange-700 file:font-semibold" />
+                </div>
+              </div>
               <button onclick="saveBaseMenu()" class="tap-scale w-full bg-orange-500 text-white text-xs font-semibold py-2.5 rounded-xl">บันทึกเมนูหลัก</button>
             </div>
           </div>
@@ -403,6 +437,10 @@
               <input id="setPromptPay" type="text" inputmode="numeric" placeholder="08xxxxxxxx" class="w-full text-sm bg-stone-50 border border-stone-200 rounded-xl px-3 py-2" />
             </div>
             <div>
+              <label class="text-[11px] text-stone-500">LINE ID ร้านค้า (สำหรับให้ลูกค้าส่งสลิปตอนสแกน QR)</label>
+              <input id="setLineId" type="text" placeholder="เช่น @todtimcondo" class="w-full text-sm bg-stone-50 border border-stone-200 rounded-xl px-3 py-2" />
+            </div>
+            <div>
               <label class="text-[11px] text-stone-500">รายชื่ออาคาร (คั่นด้วยลูกน้ำ ,)</label>
               <input id="setBuildings" type="text" placeholder="A, B, C, D" class="w-full text-sm bg-stone-50 border border-stone-200 rounded-xl px-3 py-2" />
             </div>
@@ -417,6 +455,7 @@
             <h3 class="font-bold text-sm text-stone-800">📦 ส่งออกข้อมูล</h3>
             <button onclick="exportOrdersCSV()" class="tap-scale w-full bg-stone-800 text-white text-xs font-semibold py-2.5 rounded-xl">ดาวน์โหลดรายงานออเดอร์ (CSV)</button>
             <button onclick="exportExpensesCSV()" class="tap-scale w-full bg-rose-600 text-white text-xs font-semibold py-2.5 rounded-xl">ดาวน์โหลดรายงานค่าใช้จ่าย (CSV)</button>
+            <button onclick="clearSalesAndStock()" class="tap-scale w-full bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold py-2.5 rounded-xl">🗑️ เคลียร์ยอดขายและสต๊อกทั้งหมด</button>
             <button onclick="logoutAdmin()" class="tap-scale w-full bg-stone-100 text-stone-600 text-xs font-semibold py-2.5 rounded-xl">ออกจากระบบร้านค้า</button>
           </div>
         </div>
@@ -476,7 +515,7 @@
           <span id="cartModalTotal" class="text-xl font-bold text-orange-600">฿0</span>
         </div>
         <button id="proceedPaymentBtn" onclick="submitOrderAndShowQR()" class="tap-scale w-full hero-gradient text-white font-semibold py-3.5 rounded-2xl shadow-lg shadow-orange-200">
-          ยืนยันสั่งซื้อ & สร้าง QR ชำระเงิน
+          ขั้นที่ 3 · ยืนยันสั่งซื้อ & สร้าง QR ชำระเงิน
         </button>
       </div>
     </div>
@@ -509,6 +548,11 @@
           <!-- Summary -->
         </div>
 
+        <div class="bg-[#E8F8EE] border border-[#22C55E]/40 rounded-2xl p-3 text-center space-y-1">
+          <p class="text-xs font-bold text-emerald-800">📲 โอนเงินเรียบร้อยแล้ว</p>
+          <p class="text-[11px] text-emerald-700 leading-relaxed">รบกวนส่งสลิปการโอนเงินไปที่ไลน์ร้านค้าด้วยนะครับ</p>
+          <p id="qrLineIdLabel" class="text-sm font-bold text-[#06C755] pt-0.5">LINE ID: -</p>
+        </div>
         <p class="text-[11px] text-emerald-600 font-medium">✅ บันทึกออเดอร์เข้าสู่ระบบร้านค้าแล้ว แคปหน้าจอนี้เก็บไว้ได้เลยครับ</p>
 
         <button onclick="closeQrModal()" class="tap-scale w-full bg-stone-800 text-white text-sm font-semibold py-3 rounded-2xl">
@@ -544,6 +588,16 @@
         <div>
           <label class="text-[11px] text-stone-500">ต้นทุน (บาท)</label>
           <input id="topEditCost" type="number" class="w-full text-sm bg-stone-50 border border-stone-200 rounded-xl px-3 py-2" />
+        </div>
+      </div>
+      <div class="bg-stone-50 border border-stone-200 rounded-xl p-2.5 space-y-1.5">
+        <div class="flex items-center justify-between">
+          <label class="text-[11px] font-medium text-stone-600">รูปท็อปปิ้ง (อัปโหลดเอง)</label>
+          <button type="button" onclick="clearToppingImage()" class="text-[10px] text-rose-500 underline">ลบรูป</button>
+        </div>
+        <div class="flex items-center gap-2.5">
+          <img id="topEditPreview" src="" alt="ตัวอย่างท็อปปิ้ง" class="w-11 h-11 rounded-lg object-cover border border-stone-200 bg-white shrink-0" />
+          <input id="topEditFile" type="file" accept="image/*" onchange="handleToppingImageUpload(event)" class="text-[11px] text-stone-600 w-full file:mr-2 file:py-1 file:px-2 rounded-lg file:border-0 file:bg-orange-100 file:text-orange-700 file:font-semibold" />
         </div>
       </div>
       <button onclick="saveTopping()" class="tap-scale w-full bg-orange-500 text-white text-sm font-semibold py-2.5 rounded-xl">บันทึกท็อปปิ้ง</button>
@@ -600,6 +654,7 @@
       settings: {
         shopName: 'ทอดติมคอนโด',
         promptPay: '0812345678',
+        lineId: '',
         buildings: ['อาคาร A', 'อาคาร B', 'อาคาร C', 'อาคาร D'],
         pin: '1234'
       },
@@ -607,7 +662,8 @@
         name: 'ทอดติมคอนโด',
         price: 45,
         comparePrice: 55,
-        cost: 18
+        cost: 18,
+        customImage: ''
       },
       toppings: [
         { id: 't1', icon: '🌈', image: "data:image/jpeg;base64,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", name: 'เกร็ดเรนโบว์', price: 5, cost: 1.5, active: true },
@@ -617,7 +673,7 @@
         { id: 't5', icon: '🍦', image: "data:image/jpeg;base64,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", name: 'วิปครีม', price: 10, cost: 3.5, active: true }
       ],
       stock: {
-        iceCreamQty: 50
+        iceCreamQty: 0
       },
       expenses: [],
       orders: []
@@ -760,7 +816,7 @@
           settings: { ...DEFAULT_STATE.settings, ...(parsed.settings || {}) },
           baseMenu: cleanMenu,
           toppings: cleanToppings,
-          stock: parsed.stock && typeof parsed.stock.iceCreamQty === 'number' ? parsed.stock : { iceCreamQty: 50 },
+          stock: parsed.stock && typeof parsed.stock.iceCreamQty === 'number' ? parsed.stock : { iceCreamQty: 0 },
           expenses: Array.isArray(parsed.expenses) ? parsed.expenses : [],
           orders: Array.isArray(parsed.orders) ? parsed.orders : []
         };
@@ -964,8 +1020,9 @@
       document.title = `${state.settings.shopName || 'ทอดติม'} — ไอศกรีมทอดสูตรเด็ด`;
       const posterImg = document.getElementById('menuPosterImg');
       const posterModalImg = document.getElementById('posterModalImg');
-      if (posterImg) posterImg.src = MENU_POSTER_SRC;
-      if (posterModalImg) posterModalImg.src = MENU_POSTER_SRC;
+      const heroSrc = (state.baseMenu && state.baseMenu.customImage) ? state.baseMenu.customImage : MENU_POSTER_SRC;
+      if (posterImg) posterImg.src = heroSrc;
+      if (posterModalImg) posterModalImg.src = heroSrc;
       const sel = document.getElementById('custBuilding');
       const prev = sel.value;
       sel.innerHTML = (state.settings.buildings || ['อาคาร A']).map(b => `<option value="${b}">${b}</option>`).join('');
@@ -1004,7 +1061,7 @@
 
     function changeCupQty(delta) {
       currentCupQty = Math.max(1, Math.min(20, currentCupQty + delta));
-      document.getElementById('cupQtyDisplay').textContent = currentCupQty;
+      const _qd = document.getElementById('cupQtyDisplay'); if (_qd) _qd.textContent = currentCupQty;
       updateBuilderBar();
     }
 
@@ -1046,7 +1103,7 @@
       // Reset builder
       currentCupQty = 1;
       selectedToppingIds.clear();
-      document.getElementById('cupQtyDisplay').textContent = '1';
+      const _qd = document.getElementById('cupQtyDisplay'); if (_qd) _qd.textContent = '1';
       document.getElementById('cupNoteInput').value = '';
       renderCustomerMenu();
       updateHeaderCart();
@@ -1173,6 +1230,11 @@
         document.getElementById('qrOrderId').textContent = queueNo;
         document.getElementById('qrAmount').textContent = fmt(totalAmount);
         document.getElementById('qrPromptPayLabel').textContent = `พร้อมเพย์: ${state.settings.promptPay}`;
+        const qrLineEl = document.getElementById('qrLineIdLabel');
+        if (qrLineEl) {
+          const lid = (state.settings.lineId || '').trim();
+          qrLineEl.textContent = lid ? `LINE ID: ${lid}` : 'LINE ID: (ติดต่อทางไลน์ร้านค้า)';
+        }
 
         const qrContainer = document.getElementById('qrCodeContainer');
         qrContainer.innerHTML = '';
@@ -1442,6 +1504,8 @@
       document.getElementById('editBaseName').value = state.baseMenu.name;
       document.getElementById('editBasePrice').value = state.baseMenu.price;
       document.getElementById('editBaseCost').value = state.baseMenu.cost;
+      const heroPrev = document.getElementById('editHeroPreview');
+      if (heroPrev) heroPrev.src = state.baseMenu.customImage || MENU_POSTER_SRC;
 
       const list = document.getElementById('adminToppingsList');
       list.innerHTML = state.toppings.map(t => `
@@ -1466,10 +1530,16 @@
       saveLocalState();
       renderCustomerMenu();
       renderAdminMenu();
+      try {
+        localStorage.setItem('todtim_custom_images_v1', JSON.stringify({
+          hero: state.baseMenu.customImage || '',
+          toppings: Object.fromEntries(state.toppings.map(t => [t.id, t.image || '']))
+        }));
+      } catch (e) {}
       if (firebaseReady && db) {
         try {
           await db.collection('config').doc('menu').set({
-            baseMenu: state.baseMenu,
+            baseMenu: { ...state.baseMenu, customImage: '' },
             toppings: state.toppings.map(({ image, ...rest }) => rest)
           });
         } catch (err) {
@@ -1488,6 +1558,8 @@
 
     function openToppingForm(id) {
       const m = document.getElementById('toppingModal');
+      const topFile = document.getElementById('topEditFile');
+      if (topFile) topFile.value = '';
       if (id) {
         const t = state.toppings.find(x => x.id === id);
         if (!t) return;
@@ -1497,6 +1569,7 @@
         document.getElementById('topEditName').value = t.name;
         document.getElementById('topEditPrice').value = t.price;
         document.getElementById('topEditCost').value = t.cost;
+        pendingToppingImage = t.image || '';
       } else {
         document.getElementById('toppingModalTitle').textContent = 'เพิ่มท็อปปิ้งใหม่';
         document.getElementById('topEditId').value = '';
@@ -1504,7 +1577,10 @@
         document.getElementById('topEditName').value = '';
         document.getElementById('topEditPrice').value = 10;
         document.getElementById('topEditCost').value = 3;
+        pendingToppingImage = '';
       }
+      const prev = document.getElementById('topEditPreview');
+      if (prev) prev.src = pendingToppingImage || '';
       m.classList.remove('hidden');
     }
 
@@ -1522,9 +1598,9 @@
 
       if (id) {
         const t = state.toppings.find(x => x.id === id);
-        if (t) Object.assign(t, { icon, name, price, cost });
+        if (t) Object.assign(t, { icon, name, price, cost, image: pendingToppingImage });
       } else {
-        state.toppings.push({ id: 't_' + Date.now(), icon, name, price, cost, active: true });
+        state.toppings.push({ id: 't_' + Date.now(), icon, name, price, cost, image: pendingToppingImage, active: true });
       }
       closeToppingModal();
       await persistMenuConfig();
@@ -1741,6 +1817,8 @@
     function populateAdminSettings() {
       document.getElementById('setShopName').value = state.settings.shopName || 'ทอดติม';
       document.getElementById('setPromptPay').value = state.settings.promptPay || '';
+      const lineEl = document.getElementById('setLineId');
+      if (lineEl) lineEl.value = state.settings.lineId || '';
       document.getElementById('setBuildings').value = (state.settings.buildings || []).join(', ');
       document.getElementById('setPin').value = state.settings.pin || '1234';
     }
@@ -1748,12 +1826,15 @@
     async function saveShopSettings() {
       const shopName = document.getElementById('setShopName').value.trim() || 'ทอดติม';
       const promptPay = document.getElementById('setPromptPay').value.trim();
+      const lineIdEl = document.getElementById('setLineId');
+      const lineId = lineIdEl ? lineIdEl.value.trim() : '';
       const buildings = document.getElementById('setBuildings').value.split(',').map(s => s.trim()).filter(Boolean);
       const pin = document.getElementById('setPin').value.trim() || '1234';
 
       state.settings = {
         shopName,
         promptPay,
+        lineId,
         buildings: buildings.length ? buildings : ['อาคาร A'],
         pin
       };
@@ -1821,6 +1902,110 @@
       const m = document.getElementById('posterModal');
       if (m) m.classList.add('hidden');
     }
+
+    let pendingToppingImage = '';
+    function compressImageFile(file, maxSize, quality) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round(img.width * scale));
+            canvas.height = Math.max(1, Math.round(img.height * scale));
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL('image/jpeg', quality));
+          };
+          img.onerror = reject;
+          img.src = reader.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+    async function handleHeroImageUpload(e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      try {
+        const dataUrl = await compressImageFile(file, 800, 0.82);
+        state.baseMenu.customImage = dataUrl;
+        const prev = document.getElementById('editHeroPreview');
+        if (prev) prev.src = dataUrl;
+        await persistMenuConfig();
+        renderShopInfo();
+        showToast('อัปเดตรูปเมนูหลักแล้วครับ');
+      } catch (err) {
+        showToast('อัปโหลดรูปไม่สำเร็จ');
+      }
+    }
+    async function resetHeroImage() {
+      state.baseMenu.customImage = '';
+      const inp = document.getElementById('editHeroFile');
+      if (inp) inp.value = '';
+      const prev = document.getElementById('editHeroPreview');
+      if (prev) prev.src = MENU_POSTER_SRC;
+      await persistMenuConfig();
+      renderShopInfo();
+      showToast('กลับไปใช้รูปเดิมแล้วครับ');
+    }
+    async function handleToppingImageUpload(e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      try {
+        const dataUrl = await compressImageFile(file, 256, 0.82);
+        pendingToppingImage = dataUrl;
+        const prev = document.getElementById('topEditPreview');
+        if (prev) prev.src = dataUrl;
+        showToast('เลือกรูปท็อปปิ้งแล้ว กดบันทึกได้เลย');
+      } catch (err) {
+        showToast('อัปโหลดรูปไม่สำเร็จ');
+      }
+    }
+    function clearToppingImage() {
+      pendingToppingImage = '';
+      const inp = document.getElementById('topEditFile');
+      if (inp) inp.value = '';
+      const prev = document.getElementById('topEditPreview');
+      if (prev) prev.src = '';
+    }
+    async function clearSalesAndStock() {
+      if (!confirm('ยืนยันเคลียร์ยอดขาย (ออเดอร์ทั้งหมด), ค่าใช้จ่าย และตั้งสต๊อกก้อนไอศกรีมเป็น 0 หรือไม่?')) return;
+      try {
+        if (firebaseReady && db) {
+          const ordersSnap = await db.collection('orders').get();
+          for (const doc of ordersSnap.docs) await doc.ref.delete();
+          const expSnap = await db.collection('expenses').get();
+          for (const doc of expSnap.docs) await doc.ref.delete();
+          await db.collection('config').doc('stock').set({ iceCreamQty: 0 });
+        }
+        state.orders = [];
+        state.expenses = [];
+        state.stock = { iceCreamQty: 0 };
+        knownOrderIds.clear();
+        saveLocalState();
+        renderAdminOrders();
+        renderAdminStock();
+        renderAdminExpenses();
+        renderReports();
+        showToast('เคลียร์ยอดขาย ค่าใช้จ่าย และสต๊อกเรียบร้อยแล้วครับ');
+      } catch (err) {
+        console.error(err);
+        showToast('เคลียร์ข้อมูลบางส่วนไม่สำเร็จ');
+      }
+    }
+    try {
+      const savedImgs = JSON.parse(localStorage.getItem('todtim_custom_images_v1') || 'null');
+      if (savedImgs) {
+        if (savedImgs.hero) state.baseMenu.customImage = savedImgs.hero;
+        if (savedImgs.toppings) {
+          state.toppings.forEach(t => {
+            if (savedImgs.toppings[t.id]) t.image = savedImgs.toppings[t.id];
+          });
+        }
+      }
+    } catch (e) {}
 
     // INIT
     renderShopInfo();
