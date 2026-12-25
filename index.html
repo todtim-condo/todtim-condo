@@ -567,8 +567,8 @@
         </div>
 
 
-        <button onclick="closeQrModal()" class="tap-scale w-full bg-stone-800 text-white text-sm font-semibold py-3 rounded-2xl">
-          โอนเงินเรียบร้อย
+        <button onclick="completePaymentAndOpenLine()" class="tap-scale w-full bg-[#06C755] text-white text-sm font-semibold py-3 rounded-2xl shadow">
+          โอนเงินเรียบร้อย & เปิด LINE ร้านค้า
         </button>
       </div>
     </div>
@@ -1065,8 +1065,10 @@
       if (posterModalImg) posterModalImg.src = heroSrc;
       const sel = document.getElementById('custBuilding');
       const prev = sel.value;
-      sel.innerHTML = (state.settings.buildings || ['อาคาร A']).map(b => `<option value="${b}">${b}</option>`).join('');
-      if (prev && state.settings.buildings.includes(prev)) sel.value = prev;
+      const buildings = state.settings.buildings || ['อาคาร A', 'อาคาร B', 'อาคาร C', 'อาคาร D'];
+      sel.innerHTML = `<option value="">-- เลือกอาคาร --</option>` + buildings.map(b => `<option value="${b}">${b}</option>`).join('');
+      if (prev && buildings.includes(prev)) sel.value = prev;
+      else sel.value = '';
     }
 
     function renderCustomerMenu() {
@@ -1236,6 +1238,11 @@
         document.getElementById('custName').focus();
         return;
       }
+      if (!building) {
+        showToast('กรุณาเลือกอาคารก่อนค่ะ');
+        document.getElementById('custBuilding').focus();
+        return;
+      }
 
       const btn = document.getElementById('proceedPaymentBtn');
       btn.disabled = true;
@@ -1276,13 +1283,16 @@
           if (adminUnlocked) renderAdminStock();
         }
 
-        // Clear cart
+        // Clear cart & reset building selection
         cart = [];
+        const bldgEl = document.getElementById('custBuilding');
+        if (bldgEl) bldgEl.value = '';
         updateHeaderCart();
       updateBuilderBar();
         closeCartModal();
 
-        // Show QR Modal
+        // Store order info for LINE handoff & Show QR Modal
+        lastQrOrderInfo = { queueNo, name, building, room, totalAmount };
         document.getElementById('qrOrderId').textContent = queueNo;
         document.getElementById('qrAmount').textContent = fmt(totalAmount);
         document.getElementById('qrPromptPayLabel').textContent = `พร้อมเพย์: ${state.settings.promptPay}`;
@@ -1315,6 +1325,35 @@
         btn.disabled = false;
         btn.textContent = 'ยืนยันสั่งซื้อ & สร้าง QR ชำระเงิน';
       }
+    }
+
+    let lastQrOrderInfo = null;
+
+    function buildLineChatUrl(lineId) {
+      const raw = String(lineId || '').trim();
+      if (!raw) return '';
+      if (raw.startsWith('http://') || raw.startsWith('https://')) return raw;
+      if (raw.startsWith('@')) {
+        return 'https://line.me/R/ti/p/' + encodeURIComponent(raw);
+      }
+      const handle = raw.replace(/^@/, '');
+      return 'https://line.me/R/ti/p/~' + encodeURIComponent(handle);
+    }
+
+    function completePaymentAndOpenLine() {
+      const lineId = (state.settings && state.settings.lineId ? state.settings.lineId : '').trim();
+      const url = buildLineChatUrl(lineId);
+      closeQrModal();
+      if (!url) {
+        showToast('ยังไม่ได้ตั้งค่า LINE ID ร้านค้าในหน้าตั้งค่าค่ะ');
+        return;
+      }
+      const info = lastQrOrderInfo;
+      if (info && navigator.clipboard && navigator.clipboard.writeText) {
+        const summary = `คิว #${info.queueNo} · ${info.name} (${info.building}${info.room ? ' ห้อง ' + info.room : ''}) ยอด ฿${info.totalAmount}`;
+        navigator.clipboard.writeText(summary).catch(() => {});
+      }
+      window.location.href = url;
     }
 
     function closeQrModal() {
