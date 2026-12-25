@@ -268,6 +268,24 @@
               </div>
             </div>
 
+            <div class="grid grid-cols-3 gap-2">
+              <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-2.5 text-center">
+                <p class="text-[10px] text-emerald-700 font-medium">รับเข้ารวม</p>
+                <p id="stockSummaryReceived" class="text-lg font-bold text-emerald-800 leading-tight">0</p>
+                <p class="text-[9px] text-emerald-600">ก้อน</p>
+              </div>
+              <div class="bg-amber-50 border border-amber-200 rounded-2xl p-2.5 text-center">
+                <p class="text-[10px] text-amber-700 font-medium">ขายรวม</p>
+                <p id="stockSummarySold" class="text-lg font-bold text-amber-800 leading-tight">0</p>
+                <p class="text-[9px] text-amber-600">ก้อน (ไม่รวมยกเลิก)</p>
+              </div>
+              <div class="bg-rose-50 border border-rose-200 rounded-2xl p-2.5 text-center">
+                <p class="text-[10px] text-rose-700 font-medium">ตัดสต๊อกรวม</p>
+                <p id="stockSummaryWastage" class="text-lg font-bold text-rose-800 leading-tight">0</p>
+                <p class="text-[9px] text-rose-600">ก้อน (ทดสอบ/เสีย)</p>
+              </div>
+            </div>
+
             <div class="bg-orange-50/70 rounded-2xl p-4 flex items-center justify-between border border-orange-100">
               <div>
                 <p class="text-xs text-stone-500">คงเหลือปัจจุบัน</p>
@@ -311,6 +329,20 @@
               <div id="stockWastageList" class="space-y-1.5 max-h-40 overflow-y-auto pt-1">
                 <!-- Rendered by JS -->
               </div>
+            </div>
+          </div>
+
+          <!-- Stock Sales Ledger -->
+          <div class="bg-white rounded-2xl p-4 border border-orange-100 shadow-sm space-y-2.5">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="font-bold text-sm text-stone-800">🧾 ประวัติการขาย (ตัดสต๊อกตามบิล)</h3>
+                <p class="text-[11px] text-stone-500">แสดงบิลที่ตัดสต๊อกจริง (ไม่รวมบิลยกเลิก)</p>
+              </div>
+              <span id="stockSalesCountBadge" class="text-[10px] font-bold bg-amber-100 text-amber-800 px-2.5 py-0.5 rounded-full">0 ก้อน</span>
+            </div>
+            <div id="stockSalesList" class="space-y-1.5 max-h-48 overflow-y-auto">
+              <!-- Rendered by JS -->
             </div>
           </div>
 
@@ -2006,6 +2038,48 @@
           <span class="text-xs font-bold text-orange-600 bg-orange-50 px-2.5 py-0.5 rounded-full">ใช้ไป ${cnt} ครั้ง</span>
         </div>
       `).join('');
+
+      updateStockSummaryAndSalesList();
+    }
+
+    function updateStockSummaryAndSalesList() {
+      const receivedQty = (state.stockReceipts || []).reduce((s, r) => s + Math.abs(Number(r.qty || 0)), 0);
+      const validOrders = (state.orders || []).filter(o => o.status !== 'cancelled');
+      const soldQty = validOrders.reduce((s, o) => s + (o.items || []).reduce((x, i) => x + Number(i.qty || 0), 0), 0);
+      const wastageQty = (state.stockAdjustments || []).reduce((s, a) => s + Math.abs(Number(a.qty || 0)), 0);
+
+      const recEl = document.getElementById('stockSummaryReceived');
+      const soldEl = document.getElementById('stockSummarySold');
+      const wasteEl = document.getElementById('stockSummaryWastage');
+      const badgeEl = document.getElementById('stockSalesCountBadge');
+      if (recEl) recEl.textContent = receivedQty.toLocaleString('th-TH');
+      if (soldEl) soldEl.textContent = soldQty.toLocaleString('th-TH');
+      if (wasteEl) wasteEl.textContent = wastageQty.toLocaleString('th-TH');
+      if (badgeEl) badgeEl.textContent = `${soldQty.toLocaleString('th-TH')} ก้อน`;
+
+      const salesEl = document.getElementById('stockSalesList');
+      if (!salesEl) return;
+      const recentOrders = validOrders.slice(0, 20);
+      if (recentOrders.length === 0) {
+        salesEl.innerHTML = `<div class="text-center py-3 text-xs text-stone-400">ยังไม่มีประวัติการขายที่ตัดสต๊อก</div>`;
+        return;
+      }
+      salesEl.innerHTML = recentOrders.map(o => {
+        const cups = (o.items || []).reduce((x, i) => x + Number(i.qty || 0), 0);
+        const d = new Date(o.createdAt || Date.now());
+        const dt = `${formatDateDDMMYYYY(o.createdAt || Date.now())} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+        const cust = `${o.customerName || '-'}${o.building ? ' · ' + o.building : ''}${o.room ? ' ' + o.room : ''}`;
+        return `
+          <div class="flex items-center justify-between gap-2 bg-stone-50 border border-stone-200 rounded-xl px-2.5 py-1.5 text-[11px]">
+            <div class="min-w-0">
+              <span class="font-bold text-stone-800">คิว #${o.queueNo || '-'}</span>
+              <span class="text-stone-600 ml-1">${cust}</span>
+              <span class="text-stone-400 ml-1.5">${dt}</span>
+            </div>
+            <span class="font-bold text-amber-700 shrink-0">−${cups} ก้อน</span>
+          </div>
+        `;
+      }).join('');
     }
 
     async function recalcStockFromLedger() {
