@@ -257,13 +257,18 @@
         <div id="adminTabStock" class="hidden space-y-4">
           <!-- Ice Cream Block Stock Card -->
           <div class="bg-white rounded-2xl p-4 border border-orange-100 shadow-sm space-y-3">
-            <div class="flex items-center justify-between">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
               <div>
                 <h3 class="font-bold text-sm text-stone-800">🧊 สต๊อกก้อนไอศกรีมทอด</h3>
                 <p class="text-[11px] text-stone-500">ตัดอัตโนมัติ 1 ก้อน/ถ้วย · คืนอัตโนมัติเมื่อยกเลิกบิล</p>
               </div>
-              <div class="flex items-center gap-1.5">
-                <button onclick="recalcStockFromLedger()" class="text-[10px] font-semibold bg-sky-50 border border-sky-200 text-sky-700 px-2 py-1 rounded-full">คำนวณใหม่จากบิล</button>
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <div class="flex bg-stone-100 border border-stone-200 rounded-xl p-0.5 text-[10px] font-semibold">
+                  <button type="button" onclick="setStockSummaryRange('day')" data-stock-range="day" class="stock-range-btn px-2 py-0.5 rounded-lg text-stone-600">รายวัน</button>
+                  <button type="button" onclick="setStockSummaryRange('month')" data-stock-range="month" class="stock-range-btn px-2 py-0.5 rounded-lg text-stone-600">รายเดือน</button>
+                  <button type="button" onclick="setStockSummaryRange('all')" data-stock-range="all" class="stock-range-btn px-2 py-0.5 rounded-lg bg-orange-500 text-white">ทั้งหมด</button>
+                </div>
+                <button type="button" onclick="recalcStockFromLedger()" class="text-[10px] font-semibold bg-sky-50 border border-sky-200 text-sky-700 px-2 py-1 rounded-full">คำนวณใหม่จากบิล</button>
                 <span id="stockAlertBadge" class="hidden text-[10px] font-bold bg-rose-100 text-rose-700 px-2.5 py-1 rounded-full">ใกล้หมด!</span>
               </div>
             </div>
@@ -286,12 +291,11 @@
               </div>
             </div>
 
-            <div class="bg-orange-50/70 rounded-2xl p-4 flex items-center justify-between border border-orange-100">
-              <div>
+            <div class="bg-orange-50/70 rounded-2xl p-4 flex items-center justify-end border border-orange-100">
+              <div class="text-right">
                 <p class="text-xs text-stone-500">คงเหลือปัจจุบัน</p>
                 <p class="text-3xl font-bold text-orange-600 leading-tight"><span id="stockIceCreamQty">0</span> <span class="text-sm font-medium text-stone-600">ก้อน</span></p>
               </div>
-
             </div>
 
             <div class="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-3 space-y-2">
@@ -1046,6 +1050,18 @@
       }
     }
 
+    const RECEIPTS_BACKUP_KEY = 'todtim_stock_receipts_backup_v1';
+    function loadReceiptsBackup() {
+      try {
+        const raw = localStorage.getItem(RECEIPTS_BACKUP_KEY);
+        const arr = raw ? JSON.parse(raw) : [];
+        return Array.isArray(arr) ? arr : [];
+      } catch { return []; }
+    }
+    function saveReceiptsBackup(list) {
+      try { localStorage.setItem(RECEIPTS_BACKUP_KEY, JSON.stringify((list || []).slice(0, 100))); } catch {}
+    }
+
     function saveLocalState() {
       try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch {}
     }
@@ -1187,13 +1203,20 @@
         }
       }, (err) => console.warn('Stock adjustments sync error:', err.message));
 
-      // 2.8 Sync Stock Receipts (persist & merge with local fallback so history never disappears)
+      // 2.8 Sync Stock Receipts (persist & merge with local backup so history never disappears)
       db.collection('stock_receipts').orderBy('createdAt', 'desc').onSnapshot((snapshot) => {
         const cloudList = [];
         snapshot.forEach((doc) => cloudList.push({ docId: doc.id, ...doc.data() }));
-        const localOnly = (state.stockReceipts || []).filter(r => r && String(r.docId || '').startsWith('rec_'));
-        const merged = [...cloudList, ...localOnly].sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
+        const backupList = loadReceiptsBackup();
+        const byKey = new Map();
+        [...cloudList, ...backupList, ...(state.stockReceipts || [])].forEach((r, idx) => {
+          if (!r) return;
+          const k = r.docId || `${r.createdAt || 0}_${r.qty || 0}_${r.note || idx}`;
+          if (!byKey.has(k)) byKey.set(k, r);
+        });
+        const merged = Array.from(byKey.values()).sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
         state.stockReceipts = merged;
+        saveReceiptsBackup(merged);
         saveLocalState();
         if (adminUnlocked) {
           renderStockReceiveList();
@@ -1201,6 +1224,10 @@
         }
       }, (err) => {
         console.warn('Stock receipts sync error:', err.message);
+        const backupList = loadReceiptsBackup();
+        if (backupList.length && (!state.stockReceipts || !state.stockReceipts.length)) {
+          state.stockReceipts = backupList;
+        }
         if (adminUnlocked) {
           renderStockReceiveList();
           updateStockSummaryAndSalesList();
@@ -2017,6 +2044,7 @@
       if (qtyEl) qtyEl.textContent = qty;
       if (badge) badge.classList.toggle('hidden', qty >= 10);
       renderStockWastageList();
+      renderStockReceiveList();
 
       // Count topping usage across non-cancelled orders
       const counts = {};
@@ -2047,11 +2075,33 @@
       updateStockSummaryAndSalesList();
     }
 
+    let currentStockSummaryRange = 'all';
+    function getStockRangeMinTime(range) {
+      const now = new Date();
+      if (range === 'day') return new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+      if (range === 'month') return new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+      return 0;
+    }
+    function setStockSummaryRange(range) {
+      currentStockSummaryRange = ['day', 'month', 'all'].includes(range) ? range : 'all';
+      document.querySelectorAll('.stock-range-btn').forEach(b => {
+        const active = b.dataset.stockRange === currentStockSummaryRange;
+        b.className = `stock-range-btn px-2 py-0.5 rounded-lg ${active ? 'bg-orange-500 text-white' : 'text-stone-600'}`;
+      });
+      updateStockSummaryAndSalesList();
+    }
     function updateStockSummaryAndSalesList() {
-      const receivedQty = (state.stockReceipts || []).reduce((s, r) => s + Math.abs(Number(r.qty || 0)), 0);
-      const validOrders = (state.orders || []).filter(o => o.status !== 'cancelled');
+      if (!state.stockReceipts || !state.stockReceipts.length) {
+        const bk = loadReceiptsBackup();
+        if (bk.length) state.stockReceipts = bk;
+      }
+      const minTime = getStockRangeMinTime(currentStockSummaryRange);
+      const scopedReceipts = (state.stockReceipts || []).filter(r => Number(r.createdAt || 0) >= minTime);
+      const receivedQty = scopedReceipts.reduce((s, r) => s + Math.abs(Number(r.qty || 0)), 0);
+      const validOrders = (state.orders || []).filter(o => o.status !== 'cancelled' && Number(o.createdAt || 0) >= minTime);
       const soldQty = validOrders.reduce((s, o) => s + (o.items || []).reduce((x, i) => x + Number(i.qty || 0), 0), 0);
-      const wastageQty = (state.stockAdjustments || []).reduce((s, a) => s + Math.abs(Number(a.qty || 0)), 0);
+      const scopedAdjustments = (state.stockAdjustments || []).filter(a => Number(a.createdAt || 0) >= minTime);
+      const wastageQty = scopedAdjustments.reduce((s, a) => s + Math.abs(Number(a.qty || 0)), 0);
 
       const recEl = document.getElementById('stockSummaryReceived');
       const soldEl = document.getElementById('stockSummarySold');
@@ -2271,10 +2321,10 @@
           console.warn('stock_receipts add failed:', err);
         }
       }
-      if (!saved) {
-        state.stockReceipts = [{ docId: 'rec_' + Date.now(), ...entry }, ...(state.stockReceipts || [])];
-        saveLocalState();
-      }
+      const localEntry = { docId: 'rec_' + Date.now(), ...entry };
+      state.stockReceipts = [localEntry, ...(state.stockReceipts || [])];
+      saveReceiptsBackup(state.stockReceipts);
+      saveLocalState();
       if (qtyInp) qtyInp.value = '';
       if (noteInp) noteInp.value = '';
       renderStockReceiveList();
