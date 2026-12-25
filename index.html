@@ -1211,20 +1211,12 @@
         }
       }, (err) => console.warn('Stock adjustments sync error:', err.message));
 
-      // 2.8 Sync Stock Receipts (persist & merge with local backup so history never disappears)
+      // 2.8 Sync Stock Receipts (Cloud Firestore is the single source of truth)
       db.collection('stock_receipts').orderBy('createdAt', 'desc').onSnapshot((snapshot) => {
         const cloudList = [];
         snapshot.forEach((doc) => cloudList.push({ docId: doc.id, ...doc.data() }));
-        const backupList = loadReceiptsBackup();
-        const byKey = new Map();
-        [...cloudList, ...backupList, ...(state.stockReceipts || [])].forEach((r, idx) => {
-          if (!r) return;
-          const k = r.docId || `${r.createdAt || 0}_${r.qty || 0}_${r.note || idx}`;
-          if (!byKey.has(k)) byKey.set(k, r);
-        });
-        const merged = Array.from(byKey.values()).sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
-        state.stockReceipts = merged;
-        saveReceiptsBackup(merged);
+        state.stockReceipts = cloudList;
+        saveReceiptsBackup(cloudList);
         saveLocalState();
         if (adminUnlocked) {
           renderStockReceiveList();
@@ -1868,20 +1860,31 @@
       renderReports();
     }
 
-    function renderReports() {
+    function isTsInReportRange(ts) {
+      const t = Number(ts || 0);
+      if (currentReportRange === 'all') return true;
       const now = new Date();
-      const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-      let minTime = startOfToday;
-      if (currentReportRange === 'week') minTime = startOfToday - 6 * 86400000;
-      if (currentReportRange === 'month') minTime = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
-      if (currentReportRange === 'all') minTime = 0;
+      const d = new Date(t);
+      if (currentReportRange === 'day') {
+        return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+      }
+      if (currentReportRange === 'week') {
+        const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+        return t >= startOfToday - 6 * 86400000;
+      }
+      if (currentReportRange === 'month') {
+        return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
+      }
+      return true;
+    }
 
-      const validOrders = state.orders.filter(o => o.status !== 'cancelled' && (o.createdAt || 0) >= minTime);
+    function renderReports() {
+      const validOrders = state.orders.filter(o => o.status !== 'cancelled' && isTsInReportRange(o.createdAt || 0));
       const revenue = validOrders.reduce((s, o) => s + Number(o.totalAmount || 0), 0);
       const cost = validOrders.reduce((s, o) => s + Number(o.totalCost || 0), 0);
       const profit = revenue - cost;
 
-      const validExpenses = (state.expenses || []).filter(e => (e.createdAt || 0) >= minTime);
+      const validExpenses = (state.expenses || []).filter(e => isTsInReportRange(e.createdAt || 0));
       const actualExpenses = validExpenses.reduce((s, e) => s + Number(e.amount || 0), 0);
       const netCashProfit = revenue - actualExpenses;
 
@@ -2362,10 +2365,12 @@
           console.warn('stock_receipts add failed:', err);
         }
       }
-      const localEntry = { docId: 'rec_' + Date.now(), ...entry };
-      state.stockReceipts = [localEntry, ...(state.stockReceipts || [])];
-      saveReceiptsBackup(state.stockReceipts);
-      saveLocalState();
+      if (!saved) {
+        const localEntry = { docId: 'rec_' + Date.now(), ...entry };
+        state.stockReceipts = [localEntry, ...(state.stockReceipts || [])];
+        saveReceiptsBackup(state.stockReceipts);
+        saveLocalState();
+      }
       if (qtyInp) qtyInp.value = '';
       if (noteInp) noteInp.value = '';
       renderStockReceiveList();
@@ -2378,11 +2383,12 @@
       try {
         if (firebaseReady && db && docId && !docId.startsWith('rec_')) {
           await db.collection('stock_receipts').doc(docId).delete();
-        } else {
-          state.stockReceipts = (state.stockReceipts || []).filter(r => r.docId !== docId);
-          saveLocalState();
-          renderStockReceiveList();
         }
+        state.stockReceipts = (state.stockReceipts || []).filter(r => r.docId !== docId);
+        saveReceiptsBackup(state.stockReceipts);
+        saveLocalState();
+        renderStockReceiveList();
+        updateStockSummaryAndSalesList();
         showToast('ลบประวัติรับเข้าแล้วค่ะ');
       } catch (err) {
         console.error(err);
