@@ -158,7 +158,7 @@
       <!-- NOTE INPUT -->
       <div class="bg-white rounded-2xl p-3.5 border border-orange-100 shadow-sm">
         <label class="block text-xs font-medium text-stone-600 mb-1.5">หมายเหตุเพิ่มเติม (ถ้ามี)</label>
-        <input id="cupNoteInput" type="text" value="" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="เช่น ราดนมข้นน้อย, แยกท็อปปิ้ง" class="w-full text-sm bg-stone-50 border border-stone-200 rounded-xl px-3 py-2 focus:outline-none focus:border-orange-400" />
+        <input id="cupNoteInput" name="todtim_note_x" type="search" value="" readonly onfocus="this.removeAttribute('readonly');" autocomplete="new-password" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="เช่น ราดนมข้นน้อย, แยกท็อปปิ้ง" class="w-full text-sm bg-stone-50 border border-stone-200 rounded-xl px-3 py-2 focus:outline-none focus:border-orange-400" />
       </div>
 
       <!-- STICKY ADD TO CART BAR -->
@@ -1816,35 +1816,43 @@
       };
       if (stockQty > 0) newExp.stockQty = stockQty;
 
+      let savedToCloud = false;
       try {
         if (firebaseReady && db) {
           await db.collection('expenses').add(newExp);
+          savedToCloud = true;
           if (stockQty > 0) {
             const nextQty = Number(state.stock.iceCreamQty || 0) + stockQty;
             await db.collection('config').doc('stock').set({ iceCreamQty: nextQty }).catch(() => {});
           }
-        } else {
-          state.expenses.unshift({ docId: 'exp_' + Date.now(), ...newExp });
-          if (stockQty > 0) {
-            state.stock.iceCreamQty = Number(state.stock.iceCreamQty || 0) + stockQty;
-          }
-          saveLocalState();
-          renderAdminExpenses();
-          renderAdminStock();
-          renderReports();
-        }
-        document.getElementById('expTitle').value = '';
-        document.getElementById('expAmount').value = '';
-        document.getElementById('expNote').value = '';
-        if (stockQtyInput) stockQtyInput.value = '';
-        if (stockQty > 0) {
-          showToast(`บันทึกค่าใช้จ่ายและเติมสต๊อก +${stockQty} ก้อนแล้วครับ`);
-        } else {
-          showToast('บันทึกค่าใช้จ่ายเรียบร้อยค่ะ');
         }
       } catch (err) {
-        console.error(err);
-        showToast('บันทึกค่าใช้จ่ายไม่สำเร็จ');
+        console.warn('Firestore expenses add failed, saving locally:', err);
+      }
+
+      if (!savedToCloud) {
+        const localDocId = 'exp_' + Date.now();
+        if (!state.expenses.some(e => e.docId === localDocId)) {
+          state.expenses.unshift({ docId: localDocId, ...newExp });
+        }
+        if (stockQty > 0) {
+          state.stock.iceCreamQty = Number(state.stock.iceCreamQty || 0) + stockQty;
+        }
+        saveLocalState();
+        renderAdminExpenses();
+        renderAdminStock();
+        renderReports();
+      }
+
+      document.getElementById('expTitle').value = '';
+      document.getElementById('expAmount').value = '';
+      document.getElementById('expNote').value = '';
+      if (stockQtyInput) stockQtyInput.value = '';
+
+      if (savedToCloud) {
+        showToast(stockQty > 0 ? `บันทึกค่าใช้จ่ายและเติมสต๊อก +${stockQty} ก้อนแล้วครับ` : 'บันทึกค่าใช้จ่ายเรียบร้อยค่ะ');
+      } else {
+        showToast(stockQty > 0 ? `บันทึกในเครื่องแล้ว (+${stockQty} ก้อน) · ตรวจ Firestore Rules สำหรับ expenses` : 'บันทึกในเครื่องแล้ว · ตรวจ Firestore Rules สำหรับ expenses');
       }
     }
 
@@ -1867,8 +1875,15 @@
 
     function renderAdminExpenses() {
       toggleExpStockField();
-    const noteEl = document.getElementById('cupNoteInput');
-    if (noteEl) noteEl.value = '';
+    function clearNoteAutofill() {
+      const n = document.getElementById('cupNoteInput');
+      if (n && n.value === 'Minileo150') n.value = '';
+      if (n && document.activeElement !== n) n.value = '';
+    }
+    clearNoteAutofill();
+    window.addEventListener('pageshow', clearNoteAutofill);
+    setTimeout(clearNoteAutofill, 300);
+    setTimeout(clearNoteAutofill, 1000);
       const list = state.expenses || [];
       const total = list.reduce((s, e) => s + Number(e.amount || 0), 0);
       const badge = document.getElementById('expTotalBadge');
