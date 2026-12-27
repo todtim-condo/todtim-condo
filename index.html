@@ -753,6 +753,28 @@
     </div>
   </div>
 
+  <!-- ==================== FREE SELECTION CONFIRM MODAL ==================== -->
+  <div id="freeConfirmModal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
+    <div onclick="event.stopPropagation()" class="bg-white w-full max-w-sm rounded-3xl p-5 space-y-4 shadow-2xl border border-orange-100">
+      <div class="flex items-start gap-3">
+        <div class="w-10 h-10 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center text-xl shrink-0">⚠️</div>
+        <div>
+          <h3 class="font-bold text-base text-stone-800">ยังเลือกซอสหรือ Topping ฟรีไม่ครบ</h3>
+          <p class="text-xs text-stone-500 mt-0.5">ชุด 45 บาท เลือกซอสฟรีได้ 1 อย่าง และ Topping ฟรีได้ 2 อย่าง</p>
+        </div>
+      </div>
+      <div id="freeConfirmMissingList" class="bg-amber-50 border border-amber-200 rounded-2xl p-3 text-xs text-amber-900 space-y-1"></div>
+      <div class="grid grid-cols-2 gap-2 pt-1">
+        <button type="button" onclick="closeFreeConfirmModal()" class="tap-scale bg-stone-100 text-stone-700 font-semibold text-xs py-3 rounded-2xl">
+          กลับไปเลือกเพิ่ม
+        </button>
+        <button type="button" onclick="confirmAddCupWithoutFullFree()" class="tap-scale hero-gradient text-white font-semibold text-xs py-3 rounded-2xl shadow">
+          ยืนยันไม่ใส่เพิ่ม
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- TOAST -->
   <div id="toast" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-[60] bg-stone-900/95 text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-lg whitespace-nowrap"></div>
 
@@ -1624,19 +1646,34 @@
       document.getElementById('barSummaryText').textContent = `ถ้วยที่ ${nextCupNo} · ${freeLabel}${addonLabel}`;
     }
 
-    function addCurrentCupToCart() {
-      const calc = getBuilderCalculation();
-      const note = document.getElementById('cupNoteInput').value.trim();
-      cart.push({
-        id: 'c_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-        name: state.baseMenu.name,
-        qty: currentCupQty,
-        toppings: calc.chosenToppings,
-        unitPrice: calc.unitPrice,
-        unitCost: calc.unitCost,
-        note
-      });
-      // Reset builder
+    let pendingFreeConfirmPayload = null;
+
+    function openFreeConfirmModal(missingItems, payload) {
+      pendingFreeConfirmPayload = payload;
+      const listEl = document.getElementById('freeConfirmMissingList');
+      if (listEl) {
+        listEl.innerHTML = missingItems.map(msg => `<p>• ${msg}</p>`).join('');
+      }
+      const m = document.getElementById('freeConfirmModal');
+      if (m) m.classList.remove('hidden');
+    }
+
+    function closeFreeConfirmModal() {
+      pendingFreeConfirmPayload = null;
+      const m = document.getElementById('freeConfirmModal');
+      if (m) m.classList.add('hidden');
+    }
+
+    function finalizeCupToCart(payload) {
+      if (!payload) return;
+      const wasEditing = editingCartIndex >= 0 && editingCartIndex < cart.length;
+      if (wasEditing) {
+        payload.item.id = cart[editingCartIndex].id;
+        cart[editingCartIndex] = payload.item;
+        editingCartIndex = -1;
+      } else {
+        cart.push(payload.item);
+      }
       currentCupQty = 1;
       selectedFreeSauceId = '';
       selectedFreeToppingIds.clear();
@@ -1648,7 +1685,47 @@
       renderCustomerMenu();
       updateHeaderCart();
       updateBuilderBar();
-      showToast('เพิ่มลงตะกร้าเรียบร้อยค่ะ');
+      showToast(wasEditing ? 'อัปเดตรายการในตะกร้าเรียบร้อยค่ะ' : 'เพิ่มลงตะกร้าเรียบร้อยค่ะ');
+    }
+
+    function confirmAddCupWithoutFullFree() {
+      const payload = pendingFreeConfirmPayload;
+      closeFreeConfirmModal();
+      finalizeCupToCart(payload);
+    }
+
+    function addCurrentCupToCart(skipConfirm = false) {
+      const calc = getBuilderCalculation();
+      const note = document.getElementById('cupNoteInput').value.trim();
+      const item = {
+        id: 'c_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        name: state.baseMenu.name,
+        qty: currentCupQty,
+        toppings: calc.chosenToppings,
+        unitPrice: calc.unitPrice,
+        unitCost: calc.unitCost,
+        note
+      };
+
+      if (!skipConfirm) {
+        const missing = [];
+        const hasFreeSauce = !!calc.freeSauce;
+        const freeTopCount = calc.freeToppings.length;
+        if (!hasFreeSauce) {
+          missing.push('ยังไม่ได้เลือกซอสฟรี (เลือกได้ 1 อย่าง)');
+        }
+        if (freeTopCount === 0) {
+          missing.push('ยังไม่ได้เลือก Topping ฟรี (เลือกได้ 2 อย่าง)');
+        } else if (freeTopCount < 2) {
+          missing.push(`เลือก Topping ฟรีแล้ว ${freeTopCount}/2 อย่าง (ยังขาดอีก ${2 - freeTopCount} อย่าง)`);
+        }
+        if (missing.length > 0) {
+          openFreeConfirmModal(missing, { item });
+          return;
+        }
+      }
+
+      finalizeCupToCart({ item });
     }
 
     function updateHeaderCart() {
@@ -1705,15 +1782,66 @@
             </div>
             <div class="text-right shrink-0">
               <p class="font-bold text-sm text-orange-600">${fmt(item.unitPrice * item.qty)}</p>
-              <button onclick="removeCartItem(${idx})" class="text-[11px] text-rose-500 mt-1 underline">ลบ</button>
+              <div class="flex items-center justify-end gap-2 mt-1">
+                <button onclick="editCartItem(${idx})" class="text-[11px] text-orange-600 font-medium underline">แก้ไข</button>
+                <button onclick="removeCartItem(${idx})" class="text-[11px] text-rose-500 underline">ลบ</button>
+              </div>
             </div>
           </div>
         `;
       }).join('');
     }
 
+    let editingCartIndex = -1;
+
+    function editCartItem(idx) {
+      const item = cart[idx];
+      if (!item) return;
+      editingCartIndex = idx;
+      currentCupQty = Number(item.qty || 1);
+
+      selectedFreeSauceId = '';
+      selectedFreeToppingIds.clear();
+      selectedAddonSauceIds.clear();
+      selectedAddonToppingIds.clear();
+
+      const toppingsList = Array.isArray(item.toppings) ? item.toppings : [];
+      toppingsList.forEach(t => {
+        const rawId = String(t.id || '');
+        if (rawId.startsWith('free_')) {
+          const origId = rawId.replace(/^free_/, '');
+          if (SAUCES_LIST.some(s => s.id === origId)) {
+            selectedFreeSauceId = origId;
+          } else if (state.toppings.some(x => x.id === origId)) {
+            selectedFreeToppingIds.add(origId);
+          }
+        } else if (rawId.startsWith('add_')) {
+          const origId = rawId.replace(/^add_/, '');
+          if (SAUCES_LIST.some(s => s.id === origId)) {
+            selectedAddonSauceIds.add(origId);
+          } else if (state.toppings.some(x => x.id === origId)) {
+            selectedAddonToppingIds.add(origId);
+          }
+        }
+      });
+
+      const _qd = document.getElementById('cupQtyDisplay');
+      if (_qd) _qd.textContent = String(currentCupQty);
+      const noteEl = document.getElementById('cupNoteInput');
+      if (noteEl) noteEl.value = item.note || '';
+
+      closeCartModal();
+      switchMainView('customer');
+      renderCustomerMenu();
+      updateBuilderBar();
+      document.getElementById('freeSauceGrid')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      showToast(`กำลังแก้ไขถ้วยที่ ${idx + 1} · กดเพิ่มลงตะกร้าเพื่อบันทึก`);
+    }
+
     function removeCartItem(idx) {
       cart.splice(idx, 1);
+      if (editingCartIndex === idx) editingCartIndex = -1;
+      else if (editingCartIndex > idx) editingCartIndex -= 1;
       updateHeaderCart();
       updateBuilderBar();
       renderCartModal();
