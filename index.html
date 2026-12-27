@@ -525,30 +525,24 @@
             </div>
           </div>
 
-          <div class="bg-white rounded-2xl p-4 border border-orange-100 shadow-sm space-y-3">
-            <div class="flex items-center justify-between">
+          <!-- UNIFIED SAUCE & TOPPING SETTINGS (Same structure, differs by Free vs Add-on pricing) -->
+          <div class="bg-white rounded-2xl p-4 border border-orange-200 shadow-sm space-y-3">
+            <div class="flex items-center justify-between gap-2">
               <div>
-                <h3 class="font-bold text-sm text-stone-800">🍫 ตั้งค่าซอส (ฟรี 1 อย่าง / Add-on)</h3>
-                <p class="text-[10px] text-stone-500">ปรับราคาขายและต้นทุนซอส (ซิงค์กับหน้าสั่งซื้อ)</p>
+                <h3 class="font-bold text-sm text-stone-800">✨ ตั้งค่าซอส & Topping (ฟรีในชุด / Add-on)</h3>
+                <p class="text-[10px] text-stone-500">โครงสร้างเดียวกัน ต่างกันที่สิทธิ์ฟรี (฿0) และราคา Add-on · อัปโหลดรูปจุดเดียว</p>
               </div>
-              <button type="button" onclick="saveSaucesConfig()" class="text-xs font-semibold text-white bg-amber-600 px-3 py-1.5 rounded-lg shadow-sm">บันทึกซอส</button>
-            </div>
-            <div id="adminSaucesList" class="space-y-2">
-              <!-- Rendered by JS -->
-            </div>
-          </div>
-
-          <div class="bg-white rounded-2xl p-4 border border-orange-100 shadow-sm space-y-3">
-            <div class="flex items-center justify-between">
-              <div>
-                <h3 class="font-bold text-sm text-stone-800">✨ รายการท็อปปิ้ง (Topping)</h3>
-                <p class="text-[10px] text-stone-500">ฟรี 2 อย่าง (ยกเว้นวิปครีม) · เปิด/ปิด · แก้ราคา/ทุน</p>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" onclick="saveAllCatalogConfig()" class="text-[11px] font-semibold text-white bg-orange-600 px-2.5 py-1.5 rounded-lg shadow-sm">บันทึกทั้งหมด</button>
+                <button onclick="openToppingForm()" class="text-[11px] font-semibold text-orange-600 bg-orange-50 border border-orange-200 px-2.5 py-1.5 rounded-lg">+ Topping</button>
               </div>
-              <button onclick="openToppingForm()" class="text-xs font-semibold text-orange-600 bg-orange-50 px-2.5 py-1 rounded-lg">+ เพิ่มท็อปปิ้ง</button>
             </div>
-            <div id="adminToppingsList" class="space-y-2">
-              <!-- Rendered by JS -->
-            </div>
+            <div id="adminUnifiedSaucesList" class="space-y-2"></div>
+            <div id="adminUnifiedToppingsList" class="space-y-2 pt-2 border-t border-orange-100"></div>
+            <div id="adminFreeSaucesList" class="hidden"></div>
+            <div id="adminFreeToppingsList" class="hidden"></div>
+            <div id="adminPaidSaucesList" class="hidden"></div>
+            <div id="adminToppingsList" class="hidden"></div>
           </div>
         </div>
 
@@ -1436,17 +1430,21 @@
       cmp.textContent = fmt(state.baseMenu.comparePrice || (Number(state.baseMenu.price) + 10));
 
       const activeToppings = state.toppings.filter(t => t.active !== false);
-      const freeEligibleToppings = activeToppings.filter(t => !isWhippedCreamTopping(t));
+      const freeEligibleToppings = activeToppings.filter(t => !isWhippedCreamTopping(t) && t.freeActive !== false);
 
       // 1. Free Sauce Grid (max 1)
       const freeSauceEl = document.getElementById('freeSauceGrid');
       if (freeSauceEl) {
-        freeSauceEl.innerHTML = SAUCES_LIST.map(s => {
+        const freeSauces = SAUCES_LIST.filter(s => s.freeActive !== false);
+        freeSauceEl.innerHTML = freeSauces.map(s => {
           const isSel = selectedFreeSauceId === s.id;
+          const media = s.image
+            ? `<img src="${s.image}" alt="${s.name}" class="w-10 h-10 rounded-xl object-cover mx-auto mb-1 border border-emerald-100" />`
+            : `<div class="text-2xl leading-none mb-1">${s.icon}</div>`;
           return `
             <button type="button" onclick="toggleFreeSauce('${s.id}')" class="topping-card tap-scale text-center bg-white rounded-2xl p-2.5 border-2 ${isSel ? 'border-emerald-500 bg-emerald-50 shadow-sm' : 'border-orange-100/80'} relative">
               ${isSel ? '<span class="absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-emerald-500 text-white text-[10px] font-bold flex items-center justify-center">✓</span>' : ''}
-              <div class="text-2xl leading-none mb-1">${s.icon}</div>
+              ${media}
               <p class="text-[11px] font-semibold text-stone-800 leading-tight">${s.name.replace('ซอส', '')}</p>
               <p class="text-[10px] font-medium text-emerald-600 mt-0.5">ฟรี</p>
             </button>
@@ -1475,7 +1473,7 @@
       // 3. Add-on Sauce Grid (+5 baht each) with clear Sauce remark
       const addonSauceEl = document.getElementById('addonSauceGrid');
       if (addonSauceEl) {
-        addonSauceEl.innerHTML = SAUCES_LIST.map(s => {
+        addonSauceEl.innerHTML = SAUCES_LIST.filter(s => s.addonActive !== false).map(s => {
           const isSel = selectedAddonSauceIds.has(s.id);
           return `
             <button type="button" onclick="toggleAddonSauce('${s.id}')" class="topping-card tap-scale text-center bg-white rounded-2xl p-2.5 border-2 ${isSel ? 'selected border-orange-500' : 'border-orange-100/80'} relative">
@@ -2151,29 +2149,148 @@
         </div>
       `).join('');
 
-      const sauceListEl = document.getElementById('adminSaucesList');
-      if (sauceListEl) {
-        sauceListEl.innerHTML = SAUCES_LIST.map((s, idx) => `
-          <div class="bg-stone-50 border border-stone-200 rounded-xl p-2.5 flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2 min-w-0">
-              <span class="text-xl">${s.icon || '🍫'}</span>
-              <div class="min-w-0">
-                <p class="text-xs font-semibold text-stone-800 truncate">${s.name}</p>
-                <p class="text-[10px] text-stone-400">ฟรี 1 ในชุด · Add-on คิดเพิ่ม</p>
+      const uSaucesEl = document.getElementById('adminUnifiedSaucesList');
+      if (uSaucesEl) {
+        uSaucesEl.innerHTML = `<p class="text-[10px] font-bold text-amber-800">ซอส (ฟรี 1 ในชุด ฿0 · Add-on กำหนดราคาเอง)</p>` + SAUCES_LIST.map((s, idx) => {
+          const freeOn = s.freeActive !== false;
+          const addonOn = s.addonActive !== false;
+          const thumb = s.image
+            ? `<img src="${s.image}" alt="${s.name}" class="w-10 h-10 rounded-lg object-cover border border-stone-200 shrink-0" />`
+            : `<span class="w-10 h-10 rounded-lg bg-amber-50 flex items-center justify-center text-lg shrink-0">${s.icon || '🍫'}</span>`;
+          return `
+            <div class="bg-stone-50 border border-stone-200 rounded-xl p-2.5 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                  ${thumb}
+                  <div class="min-w-0">
+                    <p class="text-xs font-semibold text-stone-800 truncate">${s.name}</p>
+                    <label class="text-[10px] font-semibold text-orange-700 underline cursor-pointer">
+                      อัปโหลดรูป
+                      <input type="file" accept="image/*" class="hidden" onchange="handleSauceImageUpload(${idx}, event)" />
+                    </label>
+                  </div>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                  <button type="button" onclick="toggleFreeSauceActive(${idx})" class="text-[10px] font-semibold px-2 py-1 rounded-lg ${freeOn ? 'bg-emerald-100 text-emerald-700' : 'bg-stone-200 text-stone-500'}">ฟรี:${freeOn ? 'เปิด' : 'ปิด'}</button>
+                  <button type="button" onclick="toggleAddonSauceActive(${idx})" class="text-[10px] font-semibold px-2 py-1 rounded-lg ${addonOn ? 'bg-orange-100 text-orange-700' : 'bg-stone-200 text-stone-500'}">Add-on:${addonOn ? 'เปิด' : 'ปิด'}</button>
+                </div>
+              </div>
+              <div class="grid grid-cols-3 gap-1.5 text-[10px]">
+                <div class="bg-emerald-50/80 border border-emerald-200 rounded-lg px-2 py-1 flex items-center justify-between">
+                  <span class="text-emerald-800 font-medium">ราคาฟรี</span>
+                  <span class="font-bold text-emerald-700">฿0</span>
+                </div>
+                <label class="bg-white border border-stone-200 rounded-lg px-2 py-1 flex items-center justify-between gap-1">
+                  <span class="text-stone-500">Add-on</span>
+                  <input id="saucePrice_${idx}" type="number" step="0.5" value="${Number(s.price ?? 5)}" class="w-12 text-right font-semibold text-stone-800 focus:outline-none" />
+                </label>
+                <label class="bg-white border border-stone-200 rounded-lg px-2 py-1 flex items-center justify-between gap-1">
+                  <span class="text-stone-500">ทุน</span>
+                  <input id="sauceCost_${idx}" type="number" step="0.5" value="${Number(s.cost ?? 1.5)}" class="w-12 text-right font-semibold text-stone-800 focus:outline-none" />
+                </label>
               </div>
             </div>
-            <div class="flex items-center gap-1.5 shrink-0">
-              <label class="text-[10px] text-stone-500">ขาย</label>
-              <input id="saucePrice_${idx}" type="number" step="0.5" value="${Number(s.price ?? 5)}" class="w-14 text-xs bg-white border border-stone-200 rounded-lg px-1.5 py-1 text-center" />
-              <label class="text-[10px] text-stone-500">ทุน</label>
-              <input id="sauceCost_${idx}" type="number" step="0.5" value="${Number(s.cost ?? 1.5)}" class="w-14 text-xs bg-white border border-stone-200 rounded-lg px-1.5 py-1 text-center" />
+          `;
+        }).join('');
+      }
+
+      const uTopsEl = document.getElementById('adminUnifiedToppingsList');
+      if (uTopsEl) {
+        uTopsEl.innerHTML = `<p class="text-[10px] font-bold text-orange-800">Topping (ฟรี 2 ในชุด ฿0 ยกเว้นวิปครีม · Add-on กำหนดราคาเอง)</p>` + state.toppings.map(t => {
+          const canFree = !isWhippedCreamTopping(t);
+          const freeOn = canFree && (t.freeActive !== false) && (t.active !== false);
+          const addonOn = t.active !== false;
+          const thumb = t.image
+            ? `<img src="${t.image}" alt="${t.name}" class="w-10 h-10 rounded-lg object-cover border border-stone-200 shrink-0" />`
+            : `<span class="w-10 h-10 rounded-lg bg-orange-50 flex items-center justify-center text-lg shrink-0">${t.icon || '✨'}</span>`;
+          return `
+            <div class="bg-stone-50 border border-stone-200 rounded-xl p-2.5 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                  ${thumb}
+                  <div class="min-w-0">
+                    <p class="text-xs font-semibold text-stone-800 truncate ${addonOn ? '' : 'line-through opacity-50'}">${t.name}</p>
+                    <label class="text-[10px] font-semibold text-orange-700 underline cursor-pointer">
+                      อัปโหลดรูป
+                      <input type="file" accept="image/*" class="hidden" onchange="handleToppingQuickImageUpload('${t.id}', event)" />
+                    </label>
+                  </div>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                  ${canFree ? `<button type="button" onclick="toggleFreeToppingActive('${t.id}')" class="text-[10px] font-semibold px-2 py-1 rounded-lg ${freeOn ? 'bg-emerald-100 text-emerald-700' : 'bg-stone-200 text-stone-500'}">ฟรี:${freeOn ? 'เปิด' : 'ปิด'}</button>` : `<span class="text-[9px] text-stone-400 px-1.5">เฉพาะ Add-on</span>`}
+                  <button type="button" onclick="toggleToppingActive('${t.id}')" class="text-[10px] font-semibold px-2 py-1 rounded-lg ${addonOn ? 'bg-orange-100 text-orange-700' : 'bg-stone-200 text-stone-500'}">Add-on:${addonOn ? 'เปิด' : 'ปิด'}</button>
+                  <button type="button" onclick="openToppingForm('${t.id}')" class="text-[10px] font-medium px-2 py-1 rounded-lg bg-white border border-stone-200 text-stone-700">แก้</button>
+                  <button type="button" onclick="deleteTopping('${t.id}')" class="text-[10px] font-medium px-2 py-1 rounded-lg bg-rose-50 text-rose-600">ลบ</button>
+                </div>
+              </div>
+              <div class="grid grid-cols-3 gap-1.5 text-[10px]">
+                <div class="bg-emerald-50/80 border border-emerald-200 rounded-lg px-2 py-1 flex items-center justify-between">
+                  <span class="text-emerald-800 font-medium">ราคาฟรี</span>
+                  <span class="font-bold text-emerald-700">${canFree ? '฿0' : '-'}</span>
+                </div>
+                <label class="bg-white border border-stone-200 rounded-lg px-2 py-1 flex items-center justify-between gap-1">
+                  <span class="text-stone-500">Add-on</span>
+                  <input id="topPrice_${t.id}" type="number" step="0.5" value="${Number(t.price ?? 5)}" class="w-12 text-right font-semibold text-stone-800 focus:outline-none" />
+                </label>
+                <label class="bg-white border border-stone-200 rounded-lg px-2 py-1 flex items-center justify-between gap-1">
+                  <span class="text-stone-500">ทุน</span>
+                  <input id="topCost_${t.id}" type="number" step="0.5" value="${Number(t.cost ?? 1.5)}" class="w-12 text-right font-semibold text-stone-800 focus:outline-none" />
+                </label>
+              </div>
             </div>
-          </div>
-        `).join('');
+          `;
+        }).join('');
       }
     }
 
-    async function saveSaucesConfig() {
+    async function handleSauceImageUpload(idx, e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file || !SAUCES_LIST[idx]) return;
+      try {
+        const dataUrl = await compressImageFile(file, 256, 0.82);
+        SAUCES_LIST[idx].image = dataUrl;
+        await persistMenuConfig();
+        showToast(`อัปเดตรูป${SAUCES_LIST[idx].name}แล้วค่ะ`);
+      } catch (err) {
+        showToast('อัปโหลดรูปไม่สำเร็จ');
+      }
+    }
+
+    async function handleToppingQuickImageUpload(id, e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const t = state.toppings.find(x => x.id === id);
+      if (!t) return;
+      try {
+        const dataUrl = await compressImageFile(file, 256, 0.82);
+        t.image = dataUrl;
+        await persistMenuConfig();
+        showToast(`อัปเดตรูป${t.name}แล้วค่ะ`);
+      } catch (err) {
+        showToast('อัปโหลดรูปไม่สำเร็จ');
+      }
+    }
+
+    async function toggleFreeSauceActive(idx) {
+      if (!SAUCES_LIST[idx]) return;
+      SAUCES_LIST[idx].freeActive = (SAUCES_LIST[idx].freeActive === false);
+      await persistMenuConfig();
+    }
+
+    async function toggleAddonSauceActive(idx) {
+      if (!SAUCES_LIST[idx]) return;
+      SAUCES_LIST[idx].addonActive = (SAUCES_LIST[idx].addonActive === false);
+      await persistMenuConfig();
+    }
+
+    async function toggleFreeToppingActive(id) {
+      const t = state.toppings.find(x => x.id === id);
+      if (!t) return;
+      t.freeActive = (t.freeActive === false);
+      await persistMenuConfig();
+    }
+
+    async function saveAllCatalogConfig() {
       SAUCES_LIST = SAUCES_LIST.map((s, idx) => {
         const pEl = document.getElementById('saucePrice_' + idx);
         const cEl = document.getElementById('sauceCost_' + idx);
@@ -2183,8 +2300,17 @@
           cost: cEl ? Number(cEl.value) : Number(s.cost ?? 1.5)
         };
       });
+      state.toppings = state.toppings.map(t => {
+        const pEl = document.getElementById('topPrice_' + t.id);
+        const cEl = document.getElementById('topCost_' + t.id);
+        return {
+          ...t,
+          price: pEl ? Number(pEl.value) : Number(t.price ?? 5),
+          cost: cEl ? Number(cEl.value) : Number(t.cost ?? 1.5)
+        };
+      });
       await persistMenuConfig();
-      showToast('บันทึกการตั้งค่าซอสแล้วค่ะ');
+      showToast('บันทึกการตั้งค่าซอส & Topping แล้วค่ะ');
     }
 
     async function persistMenuConfig() {
