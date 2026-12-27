@@ -1470,16 +1470,23 @@
         }).join('');
       }
 
-      // 3. Add-on Sauce Grid (+5 baht each) with clear Sauce remark
+      // 3. Add-on Sauce Grid (paid, same image as free sauce grid)
       const addonSauceEl = document.getElementById('addonSauceGrid');
       if (addonSauceEl) {
-        addonSauceEl.innerHTML = SAUCES_LIST.filter(s => s.addonActive !== false).map(s => {
+        const addonSauces = SAUCES_LIST
+          .filter(s => s.addonActive !== false)
+          .slice()
+          .sort((a, b) => Number(a.price || 0) - Number(b.price || 0));
+        addonSauceEl.innerHTML = addonSauces.map(s => {
           const isSel = selectedAddonSauceIds.has(s.id);
+          const media = s.image
+            ? `<img src="${s.image}" alt="${s.name}" class="w-10 h-10 rounded-xl object-cover mx-auto mb-1 mt-2 border border-orange-100" />`
+            : `<div class="text-2xl leading-none mb-1 mt-2">${s.icon}</div>`;
           return `
             <button type="button" onclick="toggleAddonSauce('${s.id}')" class="topping-card tap-scale text-center bg-white rounded-2xl p-2.5 border-2 ${isSel ? 'selected border-orange-500' : 'border-orange-100/80'} relative">
               <span class="absolute top-1.5 left-1.5 text-[9px] font-semibold bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded-full">ซอส</span>
               ${isSel ? '<span class="absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-orange-500 text-white text-[10px] font-bold flex items-center justify-center">✓</span>' : ''}
-              <div class="text-2xl leading-none mb-1 mt-2">${s.icon}</div>
+              ${media}
               <p class="text-[11px] font-semibold text-stone-800 leading-tight">${s.name.replace('ซอส', '')}</p>
               <p class="text-[10px] font-medium text-orange-600 mt-0.5">+${fmt(s.price)}</p>
             </button>
@@ -1487,10 +1494,18 @@
         }).join('');
       }
 
-      // 4. Add-on Toppings Grid (all active toppings, paid) with clear Topping remark
+      // 4. Add-on Toppings Grid (sorted by price ascending, whipped cream last)
       const addonTopEl = document.getElementById('addonToppingsGrid');
       if (addonTopEl) {
-        addonTopEl.innerHTML = activeToppings.map(t => {
+        const sortedAddonToppings = activeToppings
+          .slice()
+          .sort((a, b) => {
+            const aWhip = isWhippedCreamTopping(a) ? 1 : 0;
+            const bWhip = isWhippedCreamTopping(b) ? 1 : 0;
+            if (aWhip !== bWhip) return aWhip - bWhip;
+            return Number(a.price || 0) - Number(b.price || 0);
+          });
+        addonTopEl.innerHTML = sortedAddonToppings.map(t => {
           const isSel = selectedAddonToppingIds.has(t.id);
           return `
             <button type="button" onclick="toggleAddonTopping('${t.id}')" class="topping-card tap-scale text-left bg-white rounded-2xl p-2.5 border-2 ${isSel ? 'selected border-orange-500' : 'border-orange-100/80'} flex items-center gap-2 relative">
