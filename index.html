@@ -34,6 +34,12 @@
     .modal-backdrop {
       background: rgba(28, 25, 23, 0.55);
       backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+    }
+    #cartModal input, #cartModal select {
+      -webkit-user-select: text;
+      user-select: text;
+      touch-action: manipulation;
     }
     @media print {
       .no-print { display: none !important; }
@@ -635,7 +641,9 @@
           <h4 class="font-semibold text-sm text-stone-800">ข้อมูลสำหรับจัดส่งในคอนโด</h4>
           <div>
             <label class="text-xs text-stone-500">ชื่อลูกค้า *</label>
-            <input id="custName" type="text" placeholder="เช่น คุณเอ" class="w-full text-sm bg-stone-50 border border-stone-200 rounded-xl px-3 py-2 mt-0.5 focus:outline-none focus:border-orange-400" />
+            <input id="custName" name="todtim_cust_name" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="next" placeholder="เช่น คุณเอ"
+              onpointerdown="this.focus()" ontouchstart="this.focus()"
+              class="relative z-10 w-full text-sm bg-stone-50 border border-stone-200 rounded-xl px-3 py-2 mt-0.5 focus:outline-none focus:border-orange-400" />
           </div>
           <div class="grid grid-cols-2 gap-2.5">
             <div>
@@ -644,7 +652,9 @@
             </div>
             <div>
               <label class="text-xs text-stone-500">เลขห้อง (ถ้ามี)</label>
-              <input id="custRoom" type="text" placeholder="เช่น 98/123" class="w-full text-sm bg-stone-50 border border-stone-200 rounded-xl px-3 py-2 mt-0.5 focus:outline-none focus:border-orange-400" />
+              <input id="custRoom" name="todtim_cust_room" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="เช่น 98/123"
+                onpointerdown="this.focus()" ontouchstart="this.focus()"
+                class="relative z-10 w-full text-sm bg-stone-50 border border-stone-200 rounded-xl px-3 py-2 mt-0.5 focus:outline-none focus:border-orange-400" />
             </div>
           </div>
         </div>
