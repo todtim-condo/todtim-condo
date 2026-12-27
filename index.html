@@ -166,38 +166,22 @@
         </div>
       </div>
 
-      <!-- STEP 3: ADD-ON SAUCES (+5 baht) -->
-      <div class="space-y-2.5 pt-2 border-t border-orange-100">
+      <!-- STEP 3: ADD-ON SAUCES & TOPPINGS (Combined, paid) -->
+      <div class="space-y-3 pt-2 border-t border-orange-100">
         <div class="flex items-end justify-between">
           <div>
             <h3 class="font-bold text-base text-stone-800 flex items-center gap-1.5">
               <span class="w-5 h-5 rounded-full bg-orange-500 text-white text-xs font-bold inline-flex items-center justify-center">3</span>
-              <span>เพิ่มซอส (Add-on)</span>
+              <span>เพิ่มซอส / ท็อปปิ้ง (Add-on)</span>
             </h3>
-            <p class="text-xs text-stone-500">ต้องการราดซอสเพิ่ม คิดเงินเพิ่มรายการละ +฿5</p>
+            <p class="text-xs text-stone-500">ต้องการใส่เพิ่ม คิดเงินตามรายการ (ซอส +฿5 · วิปครีม +฿10)</p>
           </div>
-          <span id="addonSauceBadge" class="text-xs font-medium bg-orange-100 text-orange-700 px-2.5 py-1 rounded-full">
+          <span id="addonCombinedBadge" class="text-xs font-medium bg-orange-100 text-orange-700 px-2.5 py-1 rounded-full">
             เพิ่ม 0 อย่าง
           </span>
         </div>
         <div id="addonSauceGrid" class="grid grid-cols-3 gap-2">
           <!-- Rendered by JS -->
-        </div>
-      </div>
-
-      <!-- STEP 4: ADD-ON TOPPINGS (paid) -->
-      <div class="space-y-2.5">
-        <div class="flex items-end justify-between">
-          <div>
-            <h3 class="font-bold text-base text-stone-800 flex items-center gap-1.5">
-              <span class="w-5 h-5 rounded-full bg-orange-500 text-white text-xs font-bold inline-flex items-center justify-center">4</span>
-              <span>เพิ่มท็อปปิ้ง (Add-on)</span>
-            </h3>
-            <p class="text-xs text-stone-500">ต้องการใส่เพิ่ม คิดเงินตามรายการ (วิปครีม +฿10)</p>
-          </div>
-          <span id="addonToppingBadge" class="text-xs font-medium bg-orange-100 text-orange-700 px-2.5 py-1 rounded-full">
-            เพิ่ม 0 อย่าง
-          </span>
         </div>
         <div id="addonToppingsGrid" class="grid grid-cols-2 gap-2.5">
           <!-- Rendered by JS -->
@@ -1591,10 +1575,9 @@
       if (fsBadge) fsBadge.textContent = `เลือก ${calc.freeSauce ? 1 : 0}/1`;
       const ftBadge = document.getElementById('freeToppingBadge');
       if (ftBadge) ftBadge.textContent = `เลือก ${calc.freeToppings.length}/2`;
-      const asBadge = document.getElementById('addonSauceBadge');
-      if (asBadge) asBadge.textContent = `เพิ่ม ${calc.addonSauces.length} อย่าง`;
-      const atBadge = document.getElementById('addonToppingBadge');
-      if (atBadge) atBadge.textContent = `เพิ่ม ${calc.addonToppings.length} อย่าง`;
+      const addonTotalCount = calc.addonSauces.length + calc.addonToppings.length;
+      const acBadge = document.getElementById('addonCombinedBadge');
+      if (acBadge) acBadge.textContent = `เพิ่ม ${addonTotalCount} อย่าง`;
 
       document.getElementById('barTotalPrice').textContent = fmt(calc.totalPrice);
       const freeLabel = (calc.freeSauce ? 'ซอส1 ' : '') + `ท็อปฟรี${calc.freeToppings.length}`;
